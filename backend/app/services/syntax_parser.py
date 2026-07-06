@@ -83,17 +83,16 @@ def _control_flow_children(node: ast.For | ast.While | ast.If, node_id: str) -> 
 
     if isinstance(node, ast.For):
         iterator_children = _collect_expression_children(node.iter, f"{node_id}.iterator")
-        if iterator_children:
-            children.append(
-                SyntaxNode(
-                    id=f"{node_id}.iterator",
-                    kind="Iterator",
-                    label="iterator",
-                    detail=ast.unparse(node.iter),
-                    span=_span_for(node.iter),
-                    children=iterator_children,
-                )
+        children.append(
+            SyntaxNode(
+                id=f"{node_id}.iterator",
+                kind="Iterator",
+                label="iterator",
+                detail=ast.unparse(node.iter),
+                span=_span_for(node.iter),
+                children=iterator_children,
             )
+        )
 
     body_children = _collect_statement_children(node.body, f"{node_id}.body")
     if body_children:

@@ -134,8 +134,11 @@ while queue:
 
     assert for_node.kind == "For"
     assert for_node.detail == "record in records"
-    assert [child.kind for child in for_node.children] == ["Body"]
-    assert for_node.children[0].children[0].detail == "normalize(record)"
+    assert [child.kind for child in for_node.children] == ["Iterator", "Body"]
+    iterator, body = for_node.children
+    assert iterator.detail == "records"
+    assert iterator.children == []
+    assert body.children[0].detail == "normalize(record)"
 
     assert while_node.kind == "While"
     assert while_node.detail == "queue"
