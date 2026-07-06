@@ -1,0 +1,128 @@
+.workbench {
+  height: calc(100vh - 76px);
+  display: grid;
+  grid-template-columns: 280px minmax(480px, 1fr) 340px;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.course-panel,
+.editor-panel,
+.lens-panel {
+  min-height: 0;
+}
+
+.course-panel,
+.lens-panel {
+  padding: 18px;
+  background: var(--color-paper-muted);
+}
+
+.course-panel {
+  border-right: 1px solid var(--color-border);
+}
+
+.lens-panel {
+  border-left: 1px solid var(--color-border);
+}
+
+.panel-kicker {
+  margin: 0 0 8px;
+  color: var(--color-coral);
+  font-size: 12px;
+}
+
+.course-panel h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-title);
+  font-size: 22px;
+}
+
+.lesson-item {
+  width: 100%;
+  display: block;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  color: var(--color-text);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.lesson-item.active {
+  background: var(--color-paper-raised);
+  border-color: var(--color-border);
+  box-shadow: inset 3px 0 0 var(--color-coral);
+}
+
+.editor-panel {
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr) 150px;
+  background: var(--color-charcoal);
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  color: #e8e2d8;
+  border-bottom: 1px solid #3b3732;
+  background: var(--color-charcoal-soft);
+}
+
+.editor-toolbar button,
+.lens-tabs button {
+  padding: 6px 10px;
+  color: var(--color-paper);
+  background: var(--color-coral);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.code-editor {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  padding: 18px;
+  color: #e8e2d8;
+  background: var(--color-charcoal);
+  border: 0;
+  outline: none;
+  font-family: var(--font-code);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.output-panel {
+  padding: 12px 14px;
+  color: #cfc7ba;
+  background: #2b2926;
+  border-top: 1px solid #3b3732;
+}
+
+.output-panel pre {
+  margin: 8px 0 0;
+  font-family: var(--font-code);
+}
+
+.lens-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.lens-tabs button:disabled {
+  color: var(--color-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+}
+
+.lens-empty {
+  padding: 14px;
+  color: var(--color-muted);
+  background: var(--color-paper-raised);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-coral);
+  border-radius: var(--radius-md);
+}

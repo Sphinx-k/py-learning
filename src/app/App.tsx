@@ -1,3 +1,5 @@
+import { Workbench } from "../features/workbench/Workbench";
+
 export function App() {
   return (
     <main className="app-shell">
@@ -7,9 +9,7 @@ export function App() {
           <h1>Python Learning Studio</h1>
         </div>
       </header>
-      <section className="app-placeholder">
-        <p>第一版 workbench 会在下一批任务中接入。</p>
-      </section>
+      <Workbench />
     </main>
   );
 }
