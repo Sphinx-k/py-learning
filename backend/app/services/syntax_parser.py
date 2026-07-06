@@ -77,9 +77,23 @@ def _control_flow_children(node: ast.For | ast.While | ast.If, node_id: str) -> 
                 label="condition",
                 detail=ast.unparse(node.test),
                 span=_span_for(node.test),
-                children=_collect_display_children(node.test, condition_id),
+                children=_collect_expression_children(node.test, condition_id),
             )
         )
+
+    if isinstance(node, ast.For):
+        iterator_children = _collect_expression_children(node.iter, f"{node_id}.iterator")
+        if iterator_children:
+            children.append(
+                SyntaxNode(
+                    id=f"{node_id}.iterator",
+                    kind="Iterator",
+                    label="iterator",
+                    detail=ast.unparse(node.iter),
+                    span=_span_for(node.iter),
+                    children=iterator_children,
+                )
+            )
 
     body_children = _collect_statement_children(node.body, f"{node_id}.body")
     if body_children:
@@ -103,6 +117,12 @@ def _control_flow_children(node: ast.For | ast.While | ast.If, node_id: str) -> 
         )
 
     return children
+
+
+def _collect_expression_children(node: ast.AST, parent_id: str) -> list[SyntaxNode]:
+    if _should_include(node):
+        return [_node_to_syntax_node(node, f"{parent_id}.0")]
+    return _collect_display_children(node, parent_id)
 
 
 def _collect_statement_children(nodes: list[ast.stmt], parent_id: str) -> list[SyntaxNode]:

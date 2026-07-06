@@ -141,3 +141,37 @@ while queue:
     assert while_node.detail == "queue"
     assert [child.kind for child in while_node.children] == ["Condition", "Body"]
     assert while_node.children[1].children[0].detail == "queue.pop()"
+
+
+def test_parse_control_flow_headers_keep_nested_calls():
+    source = """
+if check(score):
+    report(score)
+
+for record in normalize(records):
+    use(record)
+
+while ready():
+    step()
+""".strip()
+
+    result = parse_syntax_structure(source)
+
+    if_node, for_node, while_node = result.root.children
+
+    if_condition = if_node.children[0]
+    assert if_condition.kind == "Condition"
+    assert [child.kind for child in if_condition.children] == ["Call"]
+    assert if_condition.children[0].detail == "check"
+
+    assert for_node.detail == "record in normalize(records)"
+    assert [child.kind for child in for_node.children] == ["Iterator", "Body"]
+    iterator, body = for_node.children
+    assert iterator.children[0].kind == "Call"
+    assert iterator.children[0].detail == "normalize"
+    assert body.children[0].detail == "use(record)"
+
+    while_condition = while_node.children[0]
+    assert while_condition.kind == "Condition"
+    assert [child.kind for child in while_condition.children] == ["Call"]
+    assert while_condition.children[0].detail == "ready"

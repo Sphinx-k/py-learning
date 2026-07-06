@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+import pytest
 
 from app.main import app
 
@@ -31,18 +32,19 @@ def test_syntax_structure_endpoint_returns_tree():
     assert body["errors"] == []
 
 
-def test_syntax_structure_endpoint_allows_dev_frontend_preflight():
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:5173", "http://localhost:5173"])
+def test_syntax_structure_endpoint_allows_dev_frontend_preflight(origin: str):
     client = TestClient(app)
 
     response = client.options(
         "/api/visualizations/syntax-structure",
         headers={
-            "Origin": "http://127.0.0.1:5173",
+            "Origin": origin,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type",
         },
     )
 
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+    assert response.headers["access-control-allow-origin"] == origin
     assert "POST" in response.headers["access-control-allow-methods"]
