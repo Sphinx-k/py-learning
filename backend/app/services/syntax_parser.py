@@ -49,11 +49,7 @@ def parse_syntax_structure(source: str) -> SyntaxTreeResponse:
 
 def _node_to_syntax_node(node: ast.AST, node_id: str) -> SyntaxNode:
     kind = type(node).__name__
-    children: list[SyntaxNode] = []
-
-    for index, child in enumerate(ast.iter_child_nodes(node)):
-        if _should_include(child):
-            children.append(_node_to_syntax_node(child, f"{node_id}.{index}"))
+    children = _collect_display_children(node, node_id)
 
     return SyntaxNode(
         id=node_id,
@@ -63,6 +59,19 @@ def _node_to_syntax_node(node: ast.AST, node_id: str) -> SyntaxNode:
         span=_span_for(node),
         children=children,
     )
+
+
+def _collect_display_children(node: ast.AST, node_id: str) -> list[SyntaxNode]:
+    children: list[SyntaxNode] = []
+
+    for index, child in enumerate(ast.iter_child_nodes(node)):
+        child_id = f"{node_id}.{index}"
+        if _should_include(child):
+            children.append(_node_to_syntax_node(child, child_id))
+            continue
+        children.extend(_collect_display_children(child, child_id))
+
+    return children
 
 
 def _should_include(node: ast.AST) -> bool:

@@ -16,11 +16,73 @@ def gc_content(seq):
     function = result.root.children[0]
     assert function.kind == "FunctionDef"
     assert function.label == "function gc_content"
+    assert function.id == "module.0"
     assert [child.kind for child in function.children] == [
         "arguments",
         "Assign",
         "Return",
     ]
+    arguments, assignment, return_node = function.children
+    assert arguments.id == "module.0.0"
+    assert arguments.children[0].id == "module.0.0.0"
+    assert arguments.children[0].detail is None
+    assert assignment.id == "module.0.1"
+    assert assignment.detail == "gc"
+    assert assignment.span.model_dump() == {
+        "start_line": 2,
+        "start_col": 4,
+        "end_line": 2,
+        "end_col": 40,
+    }
+    assert return_node.id == "module.0.2"
+    assert return_node.detail == "gc / len(seq)"
+    assert return_node.span.model_dump() == {
+        "start_line": 3,
+        "start_col": 4,
+        "end_line": 3,
+        "end_col": 24,
+    }
+
+
+def test_parse_function_structure_includes_nested_calls_under_assignment_and_return():
+    source = """
+def compute(seq):
+    value = prefix + normalize(seq.strip())
+    return summarize(seq.lower()) + suffix
+""".strip()
+
+    result = parse_syntax_structure(source)
+
+    function = result.root.children[0]
+    assignment = function.children[1]
+    return_node = function.children[2]
+
+    assert [child.kind for child in assignment.children] == ["Call"]
+    assignment_call = assignment.children[0]
+    assert assignment_call.id == "module.0.1.1.2"
+    assert assignment_call.detail == "normalize"
+    assert assignment_call.span.model_dump() == {
+        "start_line": 2,
+        "start_col": 21,
+        "end_line": 2,
+        "end_col": 43,
+    }
+    assert [child.kind for child in assignment_call.children] == ["Call"]
+    assert assignment_call.children[0].id == "module.0.1.1.2.1"
+    assert assignment_call.children[0].detail == "seq.strip"
+    assert [child.kind for child in return_node.children] == ["Call"]
+    return_call = return_node.children[0]
+    assert return_call.id == "module.0.2.0.0"
+    assert return_call.detail == "summarize"
+    assert return_call.span.model_dump() == {
+        "start_line": 3,
+        "start_col": 11,
+        "end_line": 3,
+        "end_col": 33,
+    }
+    assert [child.kind for child in return_call.children] == ["Call"]
+    assert return_call.children[0].id == "module.0.2.0.0.1"
+    assert return_call.children[0].detail == "seq.lower"
 
 
 def test_parse_syntax_error_returns_error_payload():
