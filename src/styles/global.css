@@ -1,0 +1,50 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 1024px;
+  min-height: 100vh;
+  color: var(--color-text);
+  background: var(--color-paper);
+  font-family: var(--font-ui);
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  background: var(--color-paper);
+}
+
+.app-topbar {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-paper-raised);
+}
+
+.app-topbar h1 {
+  margin: 2px 0 0;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-coral);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.app-placeholder {
+  padding: 28px;
+  color: var(--color-muted);
+}

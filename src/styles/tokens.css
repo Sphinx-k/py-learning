@@ -1,0 +1,17 @@
+:root {
+  --color-paper: #F5F4EE;
+  --color-paper-raised: #FBFAF6;
+  --color-paper-muted: #ECE8DF;
+  --color-charcoal: #1F1E1D;
+  --color-charcoal-soft: #2B2926;
+  --color-coral: #D97757;
+  --color-border: #D9D2C7;
+  --color-text: #1F1E1D;
+  --color-muted: #756E64;
+  --font-title: Georgia, "Times New Roman", serif;
+  --font-ui: "Segoe UI", system-ui, sans-serif;
+  --font-code: "Cascadia Code", Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --shadow-subtle: 0 8px 22px rgba(31, 30, 29, 0.08);
+}
