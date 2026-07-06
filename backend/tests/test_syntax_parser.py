@@ -178,3 +178,29 @@ while ready():
     assert while_condition.kind == "Condition"
     assert [child.kind for child in while_condition.children] == ["Call"]
     assert while_condition.children[0].detail == "ready"
+
+
+def test_parse_control_flow_keeps_empty_body_wrappers():
+    source = """
+if ready():
+    pass
+
+for record in records:
+    pass
+
+while active:
+    pass
+""".strip()
+
+    result = parse_syntax_structure(source)
+
+    if_node, for_node, while_node = result.root.children
+
+    assert [child.kind for child in if_node.children] == ["Condition", "Body"]
+    assert if_node.children[1].children == []
+
+    assert [child.kind for child in for_node.children] == ["Iterator", "Body"]
+    assert for_node.children[1].children == []
+
+    assert [child.kind for child in while_node.children] == ["Condition", "Body"]
+    assert while_node.children[1].children == []

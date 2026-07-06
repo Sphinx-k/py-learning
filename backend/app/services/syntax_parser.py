@@ -95,15 +95,14 @@ def _control_flow_children(node: ast.For | ast.While | ast.If, node_id: str) -> 
         )
 
     body_children = _collect_statement_children(node.body, f"{node_id}.body")
-    if body_children:
-        children.append(
-            SyntaxNode(
-                id=f"{node_id}.body",
-                kind="Body",
-                label="body",
-                children=body_children,
-            )
+    children.append(
+        SyntaxNode(
+            id=f"{node_id}.body",
+            kind="Body",
+            label="body",
+            children=body_children,
         )
+    )
 
     if node.orelse:
         children.append(
