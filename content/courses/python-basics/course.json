@@ -1,0 +1,12 @@
+{
+  "id": "python-basics",
+  "title": "Python 基础路径",
+  "description": "从表达式、变量和函数开始，逐步进入可视化代码理解。",
+  "lessons": [
+    {
+      "id": "001-getting-started",
+      "title": "第一段 Python 代码",
+      "path": "lessons/001-getting-started.md"
+    }
+  ]
+}

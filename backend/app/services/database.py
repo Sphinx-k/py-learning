@@ -1,0 +1,32 @@
+import sqlite3
+from pathlib import Path
+
+
+def initialize_database(db_path: Path) -> None:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """
+            create table if not exists learning_progress (
+                id integer primary key autoincrement,
+                course_id text not null,
+                lesson_id text not null,
+                status text not null,
+                updated_at text not null default current_timestamp,
+                unique(course_id, lesson_id)
+            )
+            """
+        )
+        connection.execute(
+            """
+            create table if not exists code_run_history (
+                id integer primary key autoincrement,
+                lesson_id text,
+                source text not null,
+                stdout text not null default '',
+                stderr text not null default '',
+                created_at text not null default current_timestamp
+            )
+            """
+        )
