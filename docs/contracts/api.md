@@ -25,6 +25,8 @@ Response：
 
 `POST /api/visualizations/syntax-structure`
 
+开发态允许来自 `http://127.0.0.1:5173` 与 `http://localhost:5173` 的 CORS 请求，用于 Vite frontend 调用本地 backend。
+
 Request：
 
 ```json
@@ -99,3 +101,28 @@ Response：
   "errors": []
 }
 ```
+
+语法错误仍返回 `200 OK`，因为 backend 已经成功解析请求并生成了可展示的错误 payload。此时 `root` 保持为 `Module`，`errors[]` 包含 Python parser 返回的错误位置。
+
+```json
+{
+  "lens": "syntax-structure",
+  "root": {
+    "id": "module",
+    "kind": "Module",
+    "label": "module",
+    "detail": null,
+    "span": null,
+    "children": []
+  },
+  "errors": [
+    {
+      "message": "invalid syntax",
+      "line": 1,
+      "offset": 12
+    }
+  ]
+}
+```
+
+HTTP 非 `2xx` 表示 backend 请求失败、服务不可用或 contract 错误。Frontend 应展示 backend error 状态，而不是把它当成 Python 语法错误。

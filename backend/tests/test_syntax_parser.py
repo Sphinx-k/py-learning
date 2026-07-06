@@ -92,3 +92,52 @@ def test_parse_syntax_error_returns_error_payload():
     assert result.root.kind == "Module"
     assert len(result.errors) == 1
     assert result.errors[0].message.startswith("invalid syntax")
+
+
+def test_parse_if_structure_shows_condition_body_and_else():
+    source = """
+if score > threshold:
+    report(score)
+else:
+    warn(score)
+""".strip()
+
+    result = parse_syntax_structure(source)
+
+    if_node = result.root.children[0]
+    assert if_node.kind == "If"
+    assert if_node.detail == "score > threshold"
+    assert [child.kind for child in if_node.children] == [
+        "Condition",
+        "Body",
+        "Else",
+    ]
+    condition, body, else_branch = if_node.children
+    assert condition.detail == "score > threshold"
+    assert [child.detail for child in body.children] == ["report(score)"]
+    assert [child.detail for child in else_branch.children] == ["warn(score)"]
+
+
+def test_parse_loop_headers_show_iteration_and_condition():
+    source = """
+for record in records:
+    normalize(record)
+
+while queue:
+    queue.pop()
+""".strip()
+
+    result = parse_syntax_structure(source)
+
+    for_node = result.root.children[0]
+    while_node = result.root.children[1]
+
+    assert for_node.kind == "For"
+    assert for_node.detail == "record in records"
+    assert [child.kind for child in for_node.children] == ["Body"]
+    assert for_node.children[0].children[0].detail == "normalize(record)"
+
+    assert while_node.kind == "While"
+    assert while_node.detail == "queue"
+    assert [child.kind for child in while_node.children] == ["Condition", "Body"]
+    assert while_node.children[1].children[0].detail == "queue.pop()"

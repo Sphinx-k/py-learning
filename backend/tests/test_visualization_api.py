@@ -29,3 +29,20 @@ def test_syntax_structure_endpoint_returns_tree():
     }
     assert function["children"]
     assert body["errors"] == []
+
+
+def test_syntax_structure_endpoint_allows_dev_frontend_preflight():
+    client = TestClient(app)
+
+    response = client.options(
+        "/api/visualizations/syntax-structure",
+        headers={
+            "Origin": "http://127.0.0.1:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
+    assert "POST" in response.headers["access-control-allow-methods"]

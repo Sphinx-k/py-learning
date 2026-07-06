@@ -49,7 +49,11 @@ def parse_syntax_structure(source: str) -> SyntaxTreeResponse:
 
 def _node_to_syntax_node(node: ast.AST, node_id: str) -> SyntaxNode:
     kind = type(node).__name__
-    children = _collect_display_children(node, node_id)
+    children = (
+        _control_flow_children(node, node_id)
+        if isinstance(node, (ast.For, ast.While, ast.If))
+        else _collect_display_children(node, node_id)
+    )
 
     return SyntaxNode(
         id=node_id,
@@ -59,6 +63,59 @@ def _node_to_syntax_node(node: ast.AST, node_id: str) -> SyntaxNode:
         span=_span_for(node),
         children=children,
     )
+
+
+def _control_flow_children(node: ast.For | ast.While | ast.If, node_id: str) -> list[SyntaxNode]:
+    children: list[SyntaxNode] = []
+
+    if isinstance(node, (ast.If, ast.While)):
+        condition_id = f"{node_id}.condition"
+        children.append(
+            SyntaxNode(
+                id=condition_id,
+                kind="Condition",
+                label="condition",
+                detail=ast.unparse(node.test),
+                span=_span_for(node.test),
+                children=_collect_display_children(node.test, condition_id),
+            )
+        )
+
+    body_children = _collect_statement_children(node.body, f"{node_id}.body")
+    if body_children:
+        children.append(
+            SyntaxNode(
+                id=f"{node_id}.body",
+                kind="Body",
+                label="body",
+                children=body_children,
+            )
+        )
+
+    if node.orelse:
+        children.append(
+            SyntaxNode(
+                id=f"{node_id}.else",
+                kind="Else",
+                label="else",
+                children=_collect_statement_children(node.orelse, f"{node_id}.else"),
+            )
+        )
+
+    return children
+
+
+def _collect_statement_children(nodes: list[ast.stmt], parent_id: str) -> list[SyntaxNode]:
+    children: list[SyntaxNode] = []
+
+    for index, child in enumerate(nodes):
+        child_id = f"{parent_id}.{index}"
+        if _should_include(child):
+            children.append(_node_to_syntax_node(child, child_id))
+            continue
+        children.extend(_collect_display_children(child, child_id))
+
+    return children
 
 
 def _collect_display_children(node: ast.AST, node_id: str) -> list[SyntaxNode]:
@@ -120,6 +177,12 @@ def _detail_for(node: ast.AST) -> str | None:
         return " = ".join(ast.unparse(target) for target in node.targets)
     if isinstance(node, ast.AnnAssign):
         return ast.unparse(node.target)
+    if isinstance(node, ast.For):
+        return f"{ast.unparse(node.target)} in {ast.unparse(node.iter)}"
+    if isinstance(node, ast.While):
+        return ast.unparse(node.test)
+    if isinstance(node, ast.If):
+        return ast.unparse(node.test)
     if isinstance(node, ast.Return) and node.value is not None:
         return ast.unparse(node.value)
     if isinstance(node, ast.Call):
