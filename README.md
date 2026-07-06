@@ -54,6 +54,8 @@ Python Learning Studio 是一个面向 Windows 的个人 Python 学习软件。�
 未来继续开发时，优先阅读这些文件：
 
 - `docs/project-context.md`
+- `docs/contracts/api.md`
+- `docs/development.md`
 - `docs/backlog/visualization-lenses.md`
 - `docs/superpowers/specs/2026-07-06-python-learning-studio-design.md`
 
