@@ -1,13 +1,14 @@
 .workbench {
   height: calc(100vh - 76px);
   display: grid;
-  grid-template-columns: 280px minmax(480px, 1fr) 340px;
-  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  grid-template-columns: 280px minmax(404px, 1fr) 340px;
+  border-top: 1px solid var(--color-border);
 }
 
 .course-panel,
 .editor-panel,
 .lens-panel {
+  min-width: 0;
   min-height: 0;
 }
 
@@ -49,7 +50,8 @@
   border-radius: var(--radius-sm);
 }
 
-.lesson-item.active {
+.lesson-item.active,
+.lesson-item[aria-current="step"] {
   background: var(--color-paper-raised);
   border-color: var(--color-border);
   box-shadow: inset 3px 0 0 var(--color-coral);
@@ -66,13 +68,13 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
-  color: #e8e2d8;
-  border-bottom: 1px solid #3b3732;
+  color: var(--color-paper);
+  border-bottom: 1px solid var(--color-border-strong);
   background: var(--color-charcoal-soft);
 }
 
 .editor-toolbar button,
-.lens-tabs button {
+.lens-tab {
   padding: 6px 10px;
   color: var(--color-paper);
   background: var(--color-coral);
@@ -85,7 +87,7 @@
   height: 100%;
   resize: none;
   padding: 18px;
-  color: #e8e2d8;
+  color: var(--color-paper);
   background: var(--color-charcoal);
   border: 0;
   outline: none;
@@ -96,9 +98,9 @@
 
 .output-panel {
   padding: 12px 14px;
-  color: #cfc7ba;
-  background: #2b2926;
-  border-top: 1px solid #3b3732;
+  color: var(--color-paper-muted);
+  background: var(--color-charcoal-soft);
+  border-top: 1px solid var(--color-border-strong);
 }
 
 .output-panel pre {
@@ -112,7 +114,7 @@
   margin-bottom: 14px;
 }
 
-.lens-tabs button:disabled {
+.lens-tab:disabled {
   color: var(--color-muted);
   background: transparent;
   border: 1px solid var(--color-border);
