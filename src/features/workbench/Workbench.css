@@ -128,3 +128,32 @@
   border-left: 3px solid var(--color-coral);
   border-radius: var(--radius-md);
 }
+
+.syntax-tree {
+  padding: 12px;
+  overflow: auto;
+  color: var(--color-text);
+  background: var(--color-paper-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.syntax-node {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.syntax-kind {
+  color: var(--color-coral);
+  font-family: var(--font-code);
+}
+
+.syntax-node code {
+  grid-column: 2;
+  color: var(--color-muted);
+  font-family: var(--font-code);
+}

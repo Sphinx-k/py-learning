@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { SyntaxStructurePanel } from "../visualization/SyntaxStructurePanel";
 import "./Workbench.css";
 
 const starterCode = `def gc_content(seq):
@@ -6,6 +8,8 @@ const starterCode = `def gc_content(seq):
 `;
 
 export function Workbench() {
+  const [source, setSource] = useState(starterCode);
+
   return (
     <section className="workbench" aria-label="Python 学习工作台">
       <aside className="course-panel" aria-label="课程导航">
@@ -30,7 +34,8 @@ export function Workbench() {
         <textarea
           className="code-editor"
           aria-label="Python code editor"
-          defaultValue={starterCode}
+          value={source}
+          onChange={(event) => setSource(event.target.value)}
           spellCheck={false}
         />
         <div className="output-panel">
@@ -79,13 +84,8 @@ export function Workbench() {
             Flow
           </button>
         </div>
-        <div
-          id="lens-panel-syntax"
-          className="lens-empty"
-          role="tabpanel"
-          aria-labelledby="lens-tab-syntax"
-        >
-          syntax structure lens 会在下一步接入 backend。
+        <div id="lens-panel-syntax" role="tabpanel" aria-labelledby="lens-tab-syntax">
+          <SyntaxStructurePanel source={source} />
         </div>
       </aside>
     </section>
