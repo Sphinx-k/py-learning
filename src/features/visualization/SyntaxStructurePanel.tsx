@@ -13,6 +13,9 @@ export function SyntaxStructurePanel({ source }: SyntaxStructurePanelProps) {
   useEffect(() => {
     let cancelled = false;
 
+    setTree(null);
+    setError(null);
+
     fetchSyntaxStructure(source)
       .then((result) => {
         if (!cancelled) {
@@ -22,7 +25,8 @@ export function SyntaxStructurePanel({ source }: SyntaxStructurePanelProps) {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "无法读取 syntax structure");
+          setTree(null);
+          setError(err instanceof Error ? err.message : "Unable to load syntax structure");
         }
       });
 
@@ -32,11 +36,11 @@ export function SyntaxStructurePanel({ source }: SyntaxStructurePanelProps) {
   }, [source]);
 
   if (error) {
-    return <div className="lens-empty">Backend 暂不可用：{error}</div>;
+    return <div className="lens-empty">Backend unavailable: {error}</div>;
   }
 
   if (!tree) {
-    return <div className="lens-empty">正在解析 syntax structure...</div>;
+    return <div className="lens-empty">Loading syntax structure...</div>;
   }
 
   if (tree.errors.length > 0) {
