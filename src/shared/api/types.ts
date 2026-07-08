@@ -25,3 +25,116 @@ export interface SyntaxTreeResponse {
   root: SyntaxNode;
   errors: ParseError[];
 }
+
+export interface ScopeSymbol {
+  name: string;
+  role: "parameter" | "assignment" | "import" | "loop_variable" | "reference";
+  span: SourceSpan | null;
+  detail: string | null;
+}
+
+export interface ScopeBlock {
+  id: string;
+  kind: "module" | "function";
+  name: string;
+  span: SourceSpan | null;
+  symbols: ScopeSymbol[];
+}
+
+export interface ScopeResponse {
+  lens: "scope";
+  scopes: ScopeBlock[];
+  errors: ParseError[];
+}
+
+export interface ExecutionFlowStep {
+  id: string;
+  order: number;
+  kind:
+    | "function"
+    | "assignment"
+    | "branch"
+    | "loop"
+    | "return"
+    | "call"
+    | "context"
+    | "exception"
+    | "import"
+    | "loop_control"
+    | "match"
+    | "case"
+    | "raise"
+    | "expression";
+  label: string;
+  detail: string | null;
+  depth: number;
+  span: SourceSpan | null;
+}
+
+export interface ExecutionFlowResponse {
+  lens: "execution-flow";
+  steps: ExecutionFlowStep[];
+  errors: ParseError[];
+}
+
+export interface LessonCard {
+  id: string;
+  title: string;
+  meta: string;
+  status: string;
+  summary: string;
+}
+
+export interface CourseSection {
+  id: string;
+  label: string;
+  title: string;
+  summary: string;
+  progress_label: string;
+  lessons: LessonCard[];
+}
+
+export interface CourseCatalogResponse {
+  sections: CourseSection[];
+}
+
+export interface LessonExample {
+  id: string;
+  title: string;
+  source: string;
+}
+
+export interface LessonTask {
+  id: string;
+  title: string;
+  prompt: string;
+  starter_code: string;
+  checks: string[];
+}
+
+export interface LessonDetailResponse {
+  course_id: string;
+  id: string;
+  title: string;
+  body_markdown: string;
+  examples: LessonExample[];
+  tasks: LessonTask[];
+}
+
+export interface PythonRunRequest {
+  source: string;
+  stdin?: string;
+  timeout_seconds?: number;
+}
+
+export interface PythonRunError {
+  type: string;
+  message: string;
+}
+
+export interface PythonRunResponse {
+  status: "ok" | "error" | "timeout" | "empty";
+  stdout: string;
+  stderr: string;
+  error: PythonRunError | null;
+}

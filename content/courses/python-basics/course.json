@@ -1,12 +1,35 @@
 {
   "id": "python-basics",
+  "order": 1,
+  "label": "Python 基础",
   "title": "Python 基础路径",
   "description": "从表达式、变量和函数开始，逐步进入可视化代码理解。",
+  "summary": "从可运行的小函数开始，把代码结构、变量和调试习惯放在同一个工作台里理解。",
+  "progress_label": "基础路径",
   "lessons": [
     {
       "id": "001-getting-started",
       "title": "第一段 Python 代码",
-      "path": "lessons/001-getting-started.md"
+      "meta": "当前 · 8 分钟",
+      "status": "正在学习",
+      "summary": "用一个小函数观察函数、参数、返回值和表达式结构。",
+      "path": "lessons/001-getting-started.md",
+      "examples": [
+        {
+          "id": "hello-function",
+          "title": "Hello 函数",
+          "source": "def hello(name):\n    return f\"Hello, {name}\"\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "change-greeting",
+          "title": "改写问候语",
+          "prompt": "把函数改成返回包含 sample 名称的问候语。",
+          "starter_code": "def hello_sample(sample_name):\n    return f\"Hello, {sample_name}\"\n",
+          "checks": []
+        }
+      ]
     }
   ]
 }

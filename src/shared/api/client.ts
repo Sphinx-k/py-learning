@@ -1,4 +1,12 @@
-import type { SyntaxTreeResponse } from "./types";
+import type {
+  CourseCatalogResponse,
+  ExecutionFlowResponse,
+  LessonDetailResponse,
+  PythonRunRequest,
+  PythonRunResponse,
+  ScopeResponse,
+  SyntaxTreeResponse,
+} from "./types";
 
 const metaEnv = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env;
 const API_BASE_URL = metaEnv?.VITE_API_BASE_URL ?? "http://127.0.0.1:8765";
@@ -13,8 +21,79 @@ export async function fetchSyntaxStructure(source: string): Promise<SyntaxTreeRe
   });
 
   if (!response.ok) {
-    throw new Error(`Syntax structure request failed with ${response.status}`);
+    throw new Error(`语法结构请求失败，状态码 ${response.status}`);
   }
 
   return response.json() as Promise<SyntaxTreeResponse>;
+}
+
+export async function fetchScopeStructure(source: string): Promise<ScopeResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/visualizations/scope`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ source }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`作用域分析请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ScopeResponse>;
+}
+
+export async function fetchExecutionFlow(source: string): Promise<ExecutionFlowResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/visualizations/execution-flow`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ source }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`执行流分析请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExecutionFlowResponse>;
+}
+
+export async function fetchCourseCatalog(): Promise<CourseCatalogResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/courses`);
+
+  if (!response.ok) {
+    throw new Error(`课程目录请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<CourseCatalogResponse>;
+}
+
+export async function fetchLessonDetail(
+  courseId: string,
+  lessonId: string,
+): Promise<LessonDetailResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/courses/${courseId}/lessons/${lessonId}`);
+
+  if (!response.ok) {
+    throw new Error(`章节详情请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<LessonDetailResponse>;
+}
+
+export async function runPythonCode(request: PythonRunRequest): Promise<PythonRunResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/python/run`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Python 运行请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<PythonRunResponse>;
 }
