@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  checkExercise,
   fetchLearningProgress,
   fetchRunHistory,
   runPythonCode,
@@ -105,5 +106,45 @@ describe("run history API client", () => {
       "http://127.0.0.1:8765/api/python/run-history?lesson_id=count-motif&limit=5",
     );
     expect(result.items).toEqual([]);
+  });
+});
+
+describe("exercise check API client", () => {
+  it("checks an exercise solution", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(
+      jsonResponse({
+        passed: true,
+        summary: "练习检查通过。",
+        results: [
+          {
+            id: "returns-sample-name",
+            title: "返回值包含 sample 名称",
+            passed: true,
+            message: "通过",
+          },
+        ],
+      }),
+    );
+
+    const result = await checkExercise({
+      course_id: "python-basics",
+      lesson_id: "001-getting-started",
+      task_id: "change-greeting",
+      source: "def hello_sample(sample_name):\n    return sample_name\n",
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/exercises/check", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        course_id: "python-basics",
+        lesson_id: "001-getting-started",
+        task_id: "change-greeting",
+        source: "def hello_sample(sample_name):\n    return sample_name\n",
+      }),
+    });
+    expect(result.passed).toBe(true);
   });
 });

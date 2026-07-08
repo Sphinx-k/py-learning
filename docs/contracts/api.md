@@ -401,13 +401,82 @@ Response：
       "title": "改写问候语",
       "prompt": "把函数改成返回包含 sample 名称的问候语。",
       "starter_code": "def hello_sample(sample_name):\n    return f\"Hello, {sample_name}\"\n",
-      "checks": []
+      "checks": [
+        {
+          "id": "returns-sample-name",
+          "title": "返回值包含 sample 名称",
+          "kind": "python_assertion",
+          "code": "assert 'BioSample-01' in hello_sample('BioSample-01')",
+          "feedback": "确认函数返回值里保留传入的 sample 名称。"
+        }
+      ]
     }
   ]
 }
 ```
 
+`tasks[].checks` 当前支持结构化检查对象：
+
+- `id`：task 内唯一。
+- `title`：检查项展示名称。
+- `kind`：当前只支持 `python_assertion`。
+- `code`：追加在用户代码之后执行的 Python assertion。
+- `feedback`：该检查未通过时展示给用户的学习提示。
+
 未知课程或章节返回 `404`。
+
+## Exercise Check
+
+`POST /api/exercises/check`
+
+根据课程内容中对应 task 的 `checks` 检查当前代码。此接口不写入运行历史，也不自动更新学习进度。
+
+Request：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "task_id": "change-greeting",
+  "source": "def hello_sample(sample_name):\n    return f\"Hello, {sample_name}\"\n"
+}
+```
+
+Response：
+
+```json
+{
+  "passed": true,
+  "summary": "练习检查通过。",
+  "results": [
+    {
+      "id": "returns-sample-name",
+      "title": "返回值包含 sample 名称",
+      "passed": true,
+      "message": "通过"
+    }
+  ]
+}
+```
+
+未通过时仍返回 `200 OK`，并在 `results[].passed` 和 `summary` 中给出可展示反馈：
+
+```json
+{
+  "passed": false,
+  "summary": "还有 1 项需要调整。",
+  "results": [
+    {
+      "id": "returns-sample-name",
+      "title": "返回值包含 sample 名称",
+      "passed": false,
+      "message": "确认函数返回值里保留传入的 sample 名称。"
+    }
+  ]
+}
+```
+
+未知课程、章节或任务返回 `404`。HTTP 非 `2xx` 表示请求格式、服务可用性或 contract 层错误。
 
 ## Python Run
 

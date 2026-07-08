@@ -1,6 +1,8 @@
 import type {
   CourseCatalogResponse,
   ExecutionFlowResponse,
+  ExerciseCheckRequest,
+  ExerciseCheckResponse,
   LearningProgressItem,
   LearningProgressResponse,
   LearningProgressStatus,
@@ -149,4 +151,22 @@ export async function updateLessonProgress(
   }
 
   return response.json() as Promise<LearningProgressItem>;
+}
+
+export async function checkExercise(
+  request: ExerciseCheckRequest,
+): Promise<ExerciseCheckResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/exercises/check`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    throw new Error(`练习检查请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExerciseCheckResponse>;
 }

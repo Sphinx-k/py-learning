@@ -104,12 +104,20 @@ export interface LessonExample {
   source: string;
 }
 
+export interface LessonTaskCheck {
+  id: string;
+  title: string;
+  kind: "python_assertion";
+  code: string;
+  feedback: string;
+}
+
 export interface LessonTask {
   id: string;
   title: string;
   prompt: string;
   starter_code: string;
-  checks: string[];
+  checks: LessonTaskCheck[];
 }
 
 export interface LessonDetailResponse {
@@ -171,4 +179,24 @@ export interface LearningProgressResponse {
 
 export interface UpdateLearningProgressRequest {
   status: LearningProgressStatus;
+}
+
+export interface ExerciseCheckRequest {
+  course_id: string;
+  lesson_id: string;
+  task_id: string;
+  source: string;
+}
+
+export interface ExerciseCheckResult {
+  id: string;
+  title: string;
+  passed: boolean;
+  message: string;
+}
+
+export interface ExerciseCheckResponse {
+  passed: boolean;
+  summary: string;
+  results: ExerciseCheckResult[];
 }
