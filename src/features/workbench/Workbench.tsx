@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { fetchCourseCatalog, fetchLessonDetail, runPythonCode } from "../../shared/api/client";
+import {
+  fetchCourseCatalog,
+  fetchLearningProgress,
+  fetchLessonDetail,
+  runPythonCode,
+  updateLessonProgress,
+} from "../../shared/api/client";
 import type {
   CourseSection,
+  LearningProgressItem,
+  LearningProgressStatus,
   LessonDetailResponse,
   PythonRunResponse,
   SourceSpan,
@@ -114,6 +122,10 @@ function lessonDetailKey(courseId: string, lessonId: string) {
   return `${courseId}/${lessonId}`;
 }
 
+function progressKey(courseId: string, lessonId: string) {
+  return `${courseId}/${lessonId}`;
+}
+
 function formatRunOutput(result: PythonRunResponse) {
   const parts = [result.stdout, result.stderr, result.error?.message].filter(Boolean);
   return parts.join("\n").trimEnd() || "运行完成，没有输出。";
@@ -202,6 +214,10 @@ export function Workbench() {
   const [lessonDetails, setLessonDetails] = useState<Record<string, LessonDetailResponse>>({});
   const [loadingLessonKey, setLoadingLessonKey] = useState<string | null>(null);
   const [lessonError, setLessonError] = useState<string | null>(null);
+  const [learningProgress, setLearningProgress] = useState<Record<string, LearningProgressItem>>({});
+  const [progressLoaded, setProgressLoaded] = useState(false);
+  const [progressError, setProgressError] = useState<string | null>(null);
+  const [updatingProgressKey, setUpdatingProgressKey] = useState<string | null>(null);
   const [source, setSource] = useState(initialEditorSource);
   const [editorFileId, setEditorFileId] = useState(initialLesson.id);
   const [editorSourceKind, setEditorSourceKind] = useState<EditorSourceKind>("initial");
@@ -244,6 +260,35 @@ export function Workbench() {
     };
   }, [activeTrackId]);
 
+  useEffect(() => {
+    let ignore = false;
+
+    fetchLearningProgress()
+      .then((response) => {
+        if (ignore) {
+          return;
+        }
+
+        setLearningProgress(
+          Object.fromEntries(
+            response.items.map((item) => [progressKey(item.course_id, item.lesson_id), item]),
+          ),
+        );
+        setProgressLoaded(true);
+        setProgressError(null);
+      })
+      .catch((error: unknown) => {
+        if (!ignore) {
+          setProgressLoaded(false);
+          setProgressError(error instanceof Error ? error.message : "学习进度请求失败。");
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   const activeTrack = courseTracks.find((track) => track.id === activeTrackId) ?? courseTracks[0];
   const drawerLesson = activeTrack.lessons.find((lesson) => lesson.id === drawerLessonId) ?? null;
   const selectedDrawerLessonId = drawerLesson?.id ?? activeTrack.lessons[0]?.id;
@@ -251,6 +296,11 @@ export function Workbench() {
   const activeLessonIndex = activeTrack.lessons.findIndex(
     (lesson) => lesson.id === selectedDrawerLessonId,
   );
+  const completedLessonCount = progressLoaded
+    ? activeTrack.lessons.filter(
+        (lesson) => getLessonProgressStatus(activeTrack.id, lesson.id) === "completed",
+      ).length
+    : Math.max(0, activeLessonIndex + 1);
   const selectedLessonDetail =
     drawerLesson === null
       ? null
@@ -309,6 +359,79 @@ export function Workbench() {
     setPreviewLensSpan(null);
   }
 
+  function getLessonProgressStatus(
+    courseId: string,
+    lessonId: string,
+  ): LearningProgressStatus | null {
+    if (!progressLoaded || progressError) {
+      return null;
+    }
+
+    return learningProgress[progressKey(courseId, lessonId)]?.status ?? "not_started";
+  }
+
+  function getLessonStatusLabel(
+    courseId: string,
+    lessonId: string,
+    fallbackStatus: string,
+  ): string {
+    const status = getLessonProgressStatus(courseId, lessonId);
+
+    if (status === "completed") {
+      return "已完成";
+    }
+
+    if (status === "in_progress") {
+      return "学习中";
+    }
+
+    if (status === "not_started") {
+      return "未开始";
+    }
+
+    return fallbackStatus;
+  }
+
+  function getProgressActionLabel(status: LearningProgressStatus | null) {
+    if (status === "completed") {
+      return "继续复习";
+    }
+
+    if (status === "in_progress") {
+      return "标记完成";
+    }
+
+    return "开始学习";
+  }
+
+  function getNextProgressStatus(status: LearningProgressStatus | null): LearningProgressStatus {
+    if (status === "in_progress") {
+      return "completed";
+    }
+
+    return "in_progress";
+  }
+
+  async function saveLessonProgress(
+    courseId: string,
+    lessonId: string,
+    status: LearningProgressStatus,
+  ) {
+    const key = progressKey(courseId, lessonId);
+    setUpdatingProgressKey(key);
+    setProgressError(null);
+
+    try {
+      const item = await updateLessonProgress(courseId, lessonId, status);
+      setLearningProgress((current) => ({ ...current, [key]: item }));
+      setProgressLoaded(true);
+    } catch (error) {
+      setProgressError(error instanceof Error ? error.message : "学习进度更新失败。");
+    } finally {
+      setUpdatingProgressKey((current) => (current === key ? null : current));
+    }
+  }
+
   function isLineHighlighted(lineNumber: number) {
     const activeLensSpan = previewLensSpan ?? selectedLensSpan;
 
@@ -344,6 +467,13 @@ export function Workbench() {
     setLessonError(null);
 
     const key = lessonDetailKey(activeTrack.id, lessonId);
+    const shouldMarkInProgress =
+      getLessonProgressStatus(activeTrack.id, lessonId) === "not_started";
+
+    if (shouldMarkInProgress) {
+      void saveLessonProgress(activeTrack.id, lessonId, "in_progress");
+    }
+
     if (lessonDetails[key]) {
       return;
     }
@@ -457,6 +587,31 @@ export function Workbench() {
                 <p className="panel-summary">{drawerLesson.summary}</p>
               </div>
 
+              <div className="lesson-progress-actions" aria-label="章节学习进度">
+                <span className="lesson-progress-status">
+                  {getLessonStatusLabel(activeTrack.id, drawerLesson.id, drawerLesson.status)}
+                </span>
+                <button
+                  className="lesson-load-button"
+                  type="button"
+                  disabled={updatingProgressKey === progressKey(activeTrack.id, drawerLesson.id)}
+                  onClick={() => {
+                    const status = getLessonProgressStatus(activeTrack.id, drawerLesson.id);
+                    void saveLessonProgress(
+                      activeTrack.id,
+                      drawerLesson.id,
+                      getNextProgressStatus(status),
+                    );
+                  }}
+                >
+                  {updatingProgressKey === progressKey(activeTrack.id, drawerLesson.id)
+                    ? "保存中"
+                    : getProgressActionLabel(getLessonProgressStatus(activeTrack.id, drawerLesson.id))}
+                </button>
+              </div>
+
+              {progressError ? <p className="progress-error">{progressError}</p> : null}
+
               <div className="lesson-detail-card">
                 <strong>教程内容</strong>
                 {loadingLessonKey === lessonDetailKey(activeTrack.id, drawerLesson.id) ? (
@@ -535,9 +690,11 @@ export function Workbench() {
                 <div className="course-progress" aria-label="当前学习进度">
                   <span>{activeTrack.progress_label}</span>
                   <strong>
-                    {activeLessonIndex + 1} / {activeTrack.lessons.length}
+                    {completedLessonCount} / {activeTrack.lessons.length}
                   </strong>
                 </div>
+
+                {progressError ? <p className="progress-error">{progressError}</p> : null}
 
                 {courseError ? (
                   <div className="lesson-detail-card">
@@ -562,7 +719,9 @@ export function Workbench() {
                         <span className="lesson-title">{lesson.title}</span>
                         <span className="lesson-meta">{lesson.meta}</span>
                       </span>
-                      <span className="lesson-status">{lesson.status}</span>
+                      <span className="lesson-status">
+                        {getLessonStatusLabel(activeTrack.id, lesson.id, lesson.status)}
+                      </span>
                     </button>
                   ))}
                 </nav>

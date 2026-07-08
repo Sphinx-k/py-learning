@@ -242,8 +242,15 @@ function longFlowResponse() {
   };
 }
 
-function mockBackend(
-  runResponse:
+interface MockProgressItem {
+  course_id: string;
+  lesson_id: string;
+  status: "not_started" | "in_progress" | "completed";
+  updated_at: string;
+}
+
+interface MockBackendOptions {
+  runResponse?:
     | {
         status: "ok" | "error" | "timeout" | "empty";
         stdout: string;
@@ -255,13 +262,64 @@ function mockBackend(
         stdout: string;
         stderr: string;
         error: { type: string; message: string } | null;
-      }) = { status: "ok", stdout: "hello\n", stderr: "", error: null },
+      });
+  progressItems?: MockProgressItem[];
+}
+
+function mockBackend(
+  input:
+    | {
+        status: "ok" | "error" | "timeout" | "empty";
+        stdout: string;
+        stderr: string;
+        error: { type: string; message: string } | null;
+      }
+    | ((source: string) => {
+        status: "ok" | "error" | "timeout" | "empty";
+        stdout: string;
+        stderr: string;
+        error: { type: string; message: string } | null;
+      })
+    | MockBackendOptions = { status: "ok", stdout: "hello\n", stderr: "", error: null },
 ) {
+  const options: MockBackendOptions =
+    typeof input === "function" || "status" in input ? { runResponse: input } : input;
+  const runResponse = options.runResponse ?? {
+    status: "ok",
+    stdout: "hello\n",
+    stderr: "",
+    error: null,
+  };
+  let progressItems = options.progressItems ?? [];
+
   return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = input.toString();
 
     if (url.endsWith("/api/courses")) {
       return jsonResponse(courseCatalogResponse);
+    }
+
+    if (url.endsWith("/api/progress") && init?.method !== "PUT") {
+      return jsonResponse({ items: progressItems });
+    }
+
+    if (url.includes("/api/progress/") && init?.method === "PUT") {
+      const request = JSON.parse(init?.body?.toString() ?? "{}") as {
+        status?: MockProgressItem["status"];
+      };
+      const [, progressPath] = url.split("/api/progress/");
+      const [courseId, lessonId] = progressPath.split("/");
+      const item = {
+        course_id: courseId,
+        lesson_id: lessonId,
+        status: request.status ?? "in_progress",
+        updated_at: "2026-07-08 09:30:00",
+      };
+      progressItems = progressItems.filter(
+        (current) => current.course_id !== courseId || current.lesson_id !== lessonId,
+      );
+      progressItems.push(item);
+      return jsonResponse(item);
     }
 
     if (url.endsWith("/api/courses/bioinformatics-basics/lessons/001-fasta-intro")) {
@@ -608,6 +666,69 @@ describe("App", () => {
 
     expect(screen.getByRole("button", { name: /FASTA 序列入门/i })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "章节教程详情" })).not.toBeInTheDocument();
+  });
+
+  it("shows saved learning progress in the course drawer", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      progressItems: [
+        {
+          course_id: "python-basics",
+          lesson_id: "001-getting-started",
+          status: "completed",
+          updated_at: "2026-07-08 09:30:00",
+        },
+      ],
+    });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+
+    const lessonButton = await screen.findByRole("button", {
+      name: /第一段 Python 代码/i,
+    });
+    expect(lessonButton).toHaveTextContent("已完成");
+  });
+
+  it("marks an opened lesson as in progress and then completed", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({ progressItems: [] });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(
+      await screen.findByRole("button", { name: /第一段 Python 代码/i }),
+    );
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "http://127.0.0.1:8765/api/progress/python-basics/001-getting-started",
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: "in_progress" }),
+        },
+      );
+    });
+
+    await user.click(await screen.findByRole("button", { name: "标记完成" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "http://127.0.0.1:8765/api/progress/python-basics/001-getting-started",
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: "completed" }),
+        },
+      );
+    });
   });
 
   it("loads examples and tasks into the editor only after explicit commands", async () => {
