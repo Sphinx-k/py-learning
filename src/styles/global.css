@@ -2,13 +2,22 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--color-paper);
+}
+
 body {
   margin: 0;
-  min-width: 1024px;
+  min-width: 1080px;
   min-height: 100vh;
   color: var(--color-text);
-  background: var(--color-paper);
+  background:
+    linear-gradient(180deg, rgba(251, 250, 246, 0.78), rgba(245, 244, 238, 0)),
+    var(--color-paper);
   font-family: var(--font-ui);
+  font-size: 15px;
+  letter-spacing: 0;
+  text-rendering: geometricPrecision;
 }
 
 button,
@@ -16,32 +25,67 @@ textarea {
   font: inherit;
 }
 
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-coral) 72%, transparent);
+  outline-offset: 2px;
+}
+
 .app-shell {
   min-height: 100vh;
-  background: var(--color-paper);
+  background: transparent;
 }
 
 .app-topbar {
   height: 76px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 0 28px;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-paper-raised);
+  background: color-mix(in srgb, var(--color-paper-raised) 88%, var(--color-paper));
 }
 
 .app-topbar h1 {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   font-family: var(--font-title);
-  font-size: 26px;
+  font-size: 28px;
+  line-height: 1.08;
   font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .eyebrow {
   margin: 0;
-  color: var(--color-coral);
-  font-size: 12px;
-  letter-spacing: 0;
+  color: var(--color-coral-strong);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.app-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 16%, transparent);
 }
 
 .app-placeholder {

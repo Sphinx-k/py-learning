@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SyntaxStructurePanel } from "./SyntaxStructurePanel";
 
@@ -61,6 +62,166 @@ describe("SyntaxStructurePanel", () => {
     });
   });
 
+  it("marks syntax nodes with depth data for compact drawer styling", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          lens: "syntax-structure",
+          root: {
+            id: "module",
+            kind: "Module",
+            label: "module",
+            detail: null,
+            span: null,
+            children: [
+              {
+                id: "module.0",
+                kind: "FunctionDef",
+                label: "function gc_content",
+                detail: null,
+                span: null,
+                children: [
+                  {
+                    id: "module.0.args",
+                    kind: "arguments",
+                    label: "arguments",
+                    detail: null,
+                    span: null,
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+          errors: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<SyntaxStructurePanel source={"def gc_content(seq):\n    return 0"} />);
+
+    const tree = await screen.findByRole("tree", { name: "语法结构树" });
+    expect(tree).toHaveClass("syntax-tree compact");
+    expect(screen.getByText("module").closest(".syntax-node")).toHaveAttribute("data-depth", "0");
+    expect(screen.getByText("function gc_content").closest(".syntax-node")).toHaveAttribute(
+      "data-depth",
+      "1",
+    );
+    expect(screen.getAllByText("arguments")[1].closest(".syntax-node")).toHaveAttribute(
+      "data-depth",
+      "2",
+    );
+  });
+
+  it("marks the selected syntax node and reports its source span", async () => {
+    const user = userEvent.setup();
+    const onSelectNode = vi.fn();
+    const span = {
+      start_line: 1,
+      start_col: 0,
+      end_line: 2,
+      end_col: 12,
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          lens: "syntax-structure",
+          root: {
+            id: "module",
+            kind: "Module",
+            label: "module",
+            detail: null,
+            span: null,
+            children: [
+              {
+                id: "module.0",
+                kind: "FunctionDef",
+                label: "function gc_content",
+                detail: null,
+                span,
+                children: [],
+              },
+            ],
+          },
+          errors: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(
+      <SyntaxStructurePanel
+        source={"def gc_content(seq):\n    return 0"}
+        selectedNodeId="module.0"
+        onSelectNode={onSelectNode}
+      />,
+    );
+
+    const functionNode = (await screen.findByText("function gc_content")).closest(".syntax-node");
+    expect(functionNode).not.toBeNull();
+    expect(functionNode).toHaveAttribute("aria-selected", "true");
+
+    await user.click(functionNode as HTMLElement);
+
+    expect(onSelectNode).toHaveBeenCalledWith({ id: "module.0", span });
+  });
+
+  it("reports preview spans while hovering syntax nodes", async () => {
+    const user = userEvent.setup();
+    const onPreviewNode = vi.fn();
+    const span = {
+      start_line: 1,
+      start_col: 0,
+      end_line: 2,
+      end_col: 12,
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          lens: "syntax-structure",
+          root: {
+            id: "module",
+            kind: "Module",
+            label: "module",
+            detail: null,
+            span: null,
+            children: [
+              {
+                id: "module.0",
+                kind: "FunctionDef",
+                label: "function gc_content",
+                detail: null,
+                span,
+                children: [],
+              },
+            ],
+          },
+          errors: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(
+      <SyntaxStructurePanel
+        source={"def gc_content(seq):\n    return 0"}
+        onPreviewNode={onPreviewNode}
+      />,
+    );
+
+    const functionNode = (await screen.findByText("function gc_content")).closest(".syntax-node");
+    expect(functionNode).not.toBeNull();
+
+    await user.hover(functionNode as HTMLElement);
+
+    expect(onPreviewNode).toHaveBeenCalledWith(span);
+
+    await user.unhover(functionNode as HTMLElement);
+
+    expect(onPreviewNode).toHaveBeenLastCalledWith(null);
+  });
+
   it("posts the current source to the syntax structure endpoint", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(createSyntaxResponse());
     const source = "print('hello')";
@@ -100,7 +261,7 @@ describe("SyntaxStructurePanel", () => {
 
     rerender(<SyntaxStructurePanel source="print('second')" />);
 
-    expect(screen.getByText(/syntax structure/i)).toBeInTheDocument();
+    expect(screen.getByText("正在分析代码结构")).toBeInTheDocument();
     expect(screen.queryByText("first module")).not.toBeInTheDocument();
 
     secondRequest.resolve(createSyntaxResponse({ label: "second module" }));
@@ -120,10 +281,11 @@ describe("SyntaxStructurePanel", () => {
     render(<SyntaxStructurePanel source="def" />);
 
     await waitFor(() => {
-      expect(screen.getByText("Parse error")).toBeInTheDocument();
+      expect(screen.getByText("Python 语法需要修正")).toBeInTheDocument();
     });
 
     expect(screen.getByText("unexpected EOF while parsing")).toBeInTheDocument();
+    expect(screen.getByText("第 1 行，第 4 列")).toBeInTheDocument();
   });
 
   it("renders backend errors when the request fails", async () => {
@@ -134,9 +296,35 @@ describe("SyntaxStructurePanel", () => {
     render(<SyntaxStructurePanel source="print('hello')" />);
 
     await waitFor(() => {
-      expect(screen.getByText(/backend/i)).toBeInTheDocument();
+      expect(screen.getByText("本地分析服务暂不可用")).toBeInTheDocument();
     });
 
     expect(screen.getByText(/503/)).toBeInTheDocument();
+  });
+
+  it("renders an empty state when the backend returns no syntax children", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          lens: "syntax-structure",
+          root: {
+            id: "module",
+            kind: "Module",
+            label: "module",
+            detail: null,
+            span: null,
+            children: [],
+          },
+          errors: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<SyntaxStructurePanel source="" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("还没有可展示的结构")).toBeInTheDocument();
+    });
   });
 });

@@ -1,43 +1,824 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+
+const courseCatalogResponse = {
+  sections: [
+    {
+      id: "python-basics",
+      label: "Python 基础",
+      title: "Python 基础路径",
+      summary: "从可运行的小函数开始，把代码结构、变量和调试习惯放在同一个工作台里理解。",
+      progress_label: "基础路径",
+      lessons: [
+        {
+          id: "001-getting-started",
+          title: "第一段 Python 代码",
+          meta: "当前 · 8 分钟",
+          status: "正在学习",
+          summary: "用一个小函数观察函数、参数、返回值和表达式结构。",
+        },
+      ],
+    },
+    {
+      id: "bioinformatics-basics",
+      label: "生物信息学",
+      title: "Bioinformatics 入门路径",
+      summary: "从 DNA 字符串、FASTA 片段和测序质量概念开始，把 Python 练习放进真实生信语境。",
+      progress_label: "生信路径",
+      lessons: [
+        {
+          id: "001-fasta-intro",
+          title: "FASTA 序列入门",
+          meta: "序列基础 · 10 分钟",
+          status: "推荐",
+          summary: "先把 DNA 序列看作普通字符串，再计算最常用的 GC 比例。",
+        },
+      ],
+    },
+  ],
+};
+
+const lessonDetailResponse = {
+  course_id: "bioinformatics-basics",
+  id: "001-fasta-intro",
+  title: "FASTA 序列入门",
+  body_markdown:
+    "# FASTA 序列入门\n\n把 DNA 序列先当作普通字符串处理。\n\n```python\nsequence = \"ATGCGTAA\"\nprint(sequence)\n```",
+  examples: [
+    {
+      id: "gc-ratio",
+      title: "GC 比例",
+      source:
+        'sequence = "ATGCGTAA"\n\ngc = sequence.count("G") + sequence.count("C")\ngc_ratio = gc / len(sequence)\nprint(gc_ratio)\n',
+    },
+  ],
+  tasks: [
+    {
+      id: "count-motif",
+      title: "统计 motif",
+      prompt: "在一段 DNA 序列里统计短 motif 出现的次数。",
+      starter_code: 'sequence = "ATGCGATGAC"\nmotif = "ATG"\n\nprint(sequence.count(motif))\n',
+      checks: [],
+    },
+  ],
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+}
+
+function syntaxResponse() {
+  return {
+    lens: "syntax-structure",
+    root: {
+      id: "module",
+      kind: "Module",
+      label: "module",
+      detail: null,
+      span: null,
+      children: [
+        {
+          id: "module.0",
+          kind: "Assign",
+          label: "assignment",
+          detail: "sequence",
+          span: {
+            start_line: 1,
+            start_col: 0,
+            end_line: 1,
+            end_col: 20,
+          },
+          children: [],
+        },
+      ],
+    },
+    errors: [],
+  };
+}
+
+function scopeResponse() {
+  return {
+    lens: "scope",
+    scopes: [
+      {
+        id: "module",
+        kind: "module",
+        name: "module",
+        span: null,
+        symbols: [],
+      },
+      {
+        id: "function.gc_content",
+        kind: "function",
+        name: "gc_content",
+        span: {
+          start_line: 1,
+          start_col: 0,
+          end_line: 3,
+          end_col: 24,
+        },
+        symbols: [
+          {
+            name: "seq",
+            role: "parameter",
+            span: {
+              start_line: 1,
+              start_col: 15,
+              end_line: 1,
+              end_col: 18,
+            },
+            detail: null,
+          },
+          {
+            name: "gc",
+            role: "assignment",
+            span: {
+              start_line: 2,
+              start_col: 4,
+              end_line: 2,
+              end_col: 6,
+            },
+            detail: null,
+          },
+        ],
+      },
+    ],
+    errors: [],
+  };
+}
+
+function flowResponse() {
+  return {
+    lens: "execution-flow",
+    steps: [
+      {
+        id: "step.0",
+        order: 1,
+        kind: "function",
+        label: "define function gc_content",
+        detail: "gc_content(seq)",
+        depth: 0,
+        span: {
+          start_line: 1,
+          start_col: 0,
+          end_line: 3,
+          end_col: 24,
+        },
+      },
+      {
+        id: "step.1",
+        order: 2,
+        kind: "assignment",
+        label: "assign gc",
+        detail: 'seq.count("G") + seq.count("C")',
+        depth: 1,
+        span: {
+          start_line: 2,
+          start_col: 4,
+          end_line: 2,
+          end_col: 40,
+        },
+      },
+      {
+        id: "step.2",
+        order: 3,
+        kind: "return",
+        label: "return gc / len(seq)",
+        detail: null,
+        depth: 1,
+        span: {
+          start_line: 3,
+          start_col: 4,
+          end_line: 3,
+          end_col: 24,
+        },
+      },
+    ],
+    errors: [],
+  };
+}
+
+function longFlowResponse() {
+  return {
+    lens: "execution-flow",
+    steps: [
+      {
+        id: "step.0",
+        order: 1,
+        kind: "assignment",
+        label: "assign first",
+        detail: "0",
+        depth: 0,
+        span: {
+          start_line: 1,
+          start_col: 0,
+          end_line: 1,
+          end_col: 9,
+        },
+      },
+      {
+        id: "step.1",
+        order: 2,
+        kind: "assignment",
+        label: "assign target",
+        detail: "24",
+        depth: 0,
+        span: {
+          start_line: 25,
+          start_col: 0,
+          end_line: 25,
+          end_col: 11,
+        },
+      },
+    ],
+    errors: [],
+  };
+}
+
+function mockBackend(
+  runResponse:
+    | {
+        status: "ok" | "error" | "timeout" | "empty";
+        stdout: string;
+        stderr: string;
+        error: { type: string; message: string } | null;
+      }
+    | ((source: string) => {
+        status: "ok" | "error" | "timeout" | "empty";
+        stdout: string;
+        stderr: string;
+        error: { type: string; message: string } | null;
+      }) = { status: "ok", stdout: "hello\n", stderr: "", error: null },
+) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const url = input.toString();
+
+    if (url.endsWith("/api/courses")) {
+      return jsonResponse(courseCatalogResponse);
+    }
+
+    if (url.endsWith("/api/courses/bioinformatics-basics/lessons/001-fasta-intro")) {
+      return jsonResponse(lessonDetailResponse);
+    }
+
+    if (url.endsWith("/api/python/run")) {
+      const request = JSON.parse(init?.body?.toString() ?? "{}") as { source?: string };
+      const body = typeof runResponse === "function" ? runResponse(request.source ?? "") : runResponse;
+      return jsonResponse(body);
+    }
+
+    if (url.endsWith("/api/visualizations/syntax-structure")) {
+      return jsonResponse(syntaxResponse());
+    }
+
+    if (url.endsWith("/api/visualizations/scope")) {
+      return jsonResponse(scopeResponse());
+    }
+
+    if (url.endsWith("/api/visualizations/execution-flow")) {
+      const request = JSON.parse(init?.body?.toString() ?? "{}") as { source?: string };
+      return jsonResponse(request.source?.includes("line_24") ? longFlowResponse() : flowResponse());
+    }
+
+    return jsonResponse({ detail: "Not found" }, 404);
+  });
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("App", () => {
-  it("renders the task 6 workbench mvp state", () => {
+  it("renders the editor-focused workbench with side drawers closed by default", () => {
     vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
 
     render(<App />);
 
     expect(screen.getByText("Python Learning Studio")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: /python .*工作台/i })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: /课程导航/i })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: /代码工作区/i })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: /可视化镜头/i })).toBeInTheDocument();
+    expect(screen.getByTestId("editor-source-kind")).toHaveTextContent("初始代码");
+    expect(screen.getByRole("region", { name: "Python 学习工作台" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "代码工作区" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "课程导航" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "可视化镜头" })).not.toBeInTheDocument();
 
-    const tablist = screen.getByRole("tablist", { name: /lens views/i });
-    const syntaxTab = within(tablist).getByRole("tab", { name: "Syntax" });
-    const scopeTab = within(tablist).getByRole("tab", { name: "Scope" });
-    const flowTab = within(tablist).getByRole("tab", { name: "Flow" });
-
-    expect(syntaxTab).toHaveAttribute("aria-selected", "true");
-    expect(scopeTab).toHaveAttribute("aria-selected", "false");
-    expect(scopeTab).toBeDisabled();
-    expect(flowTab).toHaveAttribute("aria-selected", "false");
-    expect(flowTab).toBeDisabled();
-
-    expect(screen.getByRole("button", { name: /python/i })).toHaveAttribute(
-      "aria-current",
-      "step",
+    expect(screen.getByRole("button", { name: "打开课程导航" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.getByRole("button", { name: "打开可视化镜头" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
     expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(`def gc_content(seq):
     gc = seq.count("G") + seq.count("C")
     return gc / len(seq)
 `);
-    expect(screen.getByText("Output")).toBeInTheDocument();
-    expect(screen.getByText(/等待运行|waiting to run/i)).toBeInTheDocument();
+    expect(screen.getByText("运行输出")).toBeInTheDocument();
+    expect(screen.getByText("等待运行。")).toBeInTheDocument();
+  });
+
+  it("opens the course and lens drawers from the side buttons", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+
+    expect(screen.getByRole("complementary", { name: "课程导航" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "关闭课程导航" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /第一段 Python 代码/i })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+
+    await user.click(screen.getByRole("button", { name: "打开可视化镜头" }));
+
+    const lens = screen.getByRole("complementary", { name: "可视化镜头" });
+    const tablist = within(lens).getByRole("tablist", { name: "可视化镜头" });
+    expect(within(tablist).getByRole("tab", { name: "语法结构" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "关闭可视化镜头" })).toBeInTheDocument();
+  });
+
+  it("switches the visualization drawer to the scope lens", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend();
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开可视化镜头" }));
+
+    const scopeTab = screen.getByRole("tab", { name: "作用域" });
+    expect(scopeTab).not.toBeDisabled();
+
+    await user.click(scopeTab);
+
+    expect(scopeTab).toHaveAttribute("aria-selected", "true");
+    const functionScope = await screen.findByRole("group", { name: "function gc_content" });
+    expect(functionScope).toHaveTextContent("gc_content");
+    expect(within(functionScope).getByText("seq")).toBeInTheDocument();
+    expect(within(functionScope).getByText("parameter")).toBeInTheDocument();
+    expect(within(functionScope).getByText("gc")).toBeInTheDocument();
+    expect(within(functionScope).getByText("assignment")).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/visualizations/scope", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        source: `def gc_content(seq):
+    gc = seq.count("G") + seq.count("C")
+    return gc / len(seq)
+`,
+      }),
+    });
+  });
+
+  it("highlights editor line numbers when selecting scope symbols", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开可视化镜头" }));
+    await user.click(screen.getByRole("tab", { name: "作用域" }));
+
+    const seqSymbol = await screen.findByRole("button", { name: /seq parameter/ });
+    await user.click(seqSymbol);
+
+    expect(seqSymbol).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector('[data-line-number="1"]')).toHaveClass("line-number-highlighted");
+    expect(container.querySelector('[data-code-line-number="1"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+    expect(container.querySelector('[data-line-number="2"]')).not.toHaveClass(
+      "line-number-highlighted",
+    );
+    expect(container.querySelector('[data-code-line-number="2"]')).not.toHaveClass(
+      "code-line-highlighted",
+    );
+
+    const gcSymbol = screen.getByRole("button", { name: /gc assignment/ });
+    await user.click(gcSymbol);
+
+    expect(gcSymbol).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector('[data-line-number="1"]')).not.toHaveClass(
+      "line-number-highlighted",
+    );
+    expect(container.querySelector('[data-line-number="2"]')).toHaveClass("line-number-highlighted");
+    expect(container.querySelector('[data-code-line-number="2"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+  });
+
+  it("switches to the execution flow lens and highlights selected steps", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开可视化镜头" }));
+
+    const flowTab = screen.getByRole("tab", { name: "执行流" });
+    expect(flowTab).not.toBeDisabled();
+
+    await user.click(flowTab);
+
+    expect(flowTab).toHaveAttribute("aria-selected", "true");
+    const assignmentStep = await screen.findByRole("button", { name: /2 assignment assign gc/ });
+    await user.click(assignmentStep);
+
+    expect(assignmentStep).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector('[data-line-number="1"]')).not.toHaveClass(
+      "line-number-highlighted",
+    );
+    expect(container.querySelector('[data-line-number="2"]')).toHaveClass("line-number-highlighted");
+    expect(container.querySelector('[data-code-line-number="2"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+
+    const returnStep = screen.getByRole("button", { name: /3 return return gc/ });
+    await user.hover(returnStep);
+
+    expect(container.querySelector('[data-code-line-number="2"]')).not.toHaveClass(
+      "code-line-highlighted",
+    );
+    expect(container.querySelector('[data-code-line-number="3"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+
+    await user.unhover(returnStep);
+
+    expect(container.querySelector('[data-code-line-number="2"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+    expect(container.querySelector('[data-code-line-number="3"]')).not.toHaveClass(
+      "code-line-highlighted",
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/visualizations/execution-flow",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          source: `def gc_content(seq):
+    gc = seq.count("G") + seq.count("C")
+    return gc / len(seq)
+`,
+        }),
+      },
+    );
+  });
+
+  it("scrolls the editor to selected execution flow steps in long code", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+    const { container } = render(<App />);
+
+    const longSource = Array.from({ length: 30 }, (_, index) => `line_${index} = ${index}`).join(
+      "\n",
+    );
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    Object.defineProperty(editor, "clientHeight", { value: 96, configurable: true });
+
+    fireEvent.change(editor, { target: { value: longSource } });
+    const lensToggle = container.querySelector(".drawer-toggle-right") as HTMLElement;
+    expect(lensToggle).not.toBeNull();
+    await user.click(lensToggle);
+
+    const flowTab = container.querySelector("#lens-tab-flow") as HTMLElement;
+    expect(flowTab).not.toBeNull();
+    await user.click(flowTab);
+
+    const targetStep = await screen.findByRole("button", { name: /2 assignment assign target/ });
+    await user.click(targetStep);
+
+    const lineGutter = container.querySelector(".line-gutter") as HTMLElement;
+    const lineHighlights = container.querySelector(".code-line-highlights") as HTMLElement;
+
+    expect(editor.scrollTop).toBeGreaterThan(300);
+    expect(lineGutter.scrollTop).toBe(editor.scrollTop);
+    expect(lineHighlights.scrollTop).toBe(editor.scrollTop);
+  });
+
+  it("restores the selected editor scroll after previewing execution flow steps", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+    const { container } = render(<App />);
+
+    const longSource = Array.from({ length: 30 }, (_, index) => `line_${index} = ${index}`).join(
+      "\n",
+    );
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    Object.defineProperty(editor, "clientHeight", { value: 96, configurable: true });
+
+    fireEvent.change(editor, { target: { value: longSource } });
+    const lensToggle = container.querySelector(".drawer-toggle-right") as HTMLElement;
+    expect(lensToggle).not.toBeNull();
+    await user.click(lensToggle);
+
+    const flowTab = container.querySelector("#lens-tab-flow") as HTMLElement;
+    expect(flowTab).not.toBeNull();
+    await user.click(flowTab);
+
+    const firstStep = await screen.findByRole("button", { name: /1 assignment assign first/ });
+    const targetStep = await screen.findByRole("button", { name: /2 assignment assign target/ });
+
+    await user.click(firstStep);
+    expect(editor.scrollTop).toBe(0);
+
+    await user.hover(targetStep);
+    expect(editor.scrollTop).toBeGreaterThan(300);
+
+    await user.unhover(targetStep);
+    expect(editor.scrollTop).toBe(0);
+  });
+
+  it("switches between Python and bioinformatics course sections", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+
+    const courseTabs = screen.getByRole("tablist", { name: "课程分区" });
+    expect(within(courseTabs).getByRole("tab", { name: "Python 基础" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /第一段 Python 代码/i })).toBeInTheDocument();
+    });
+
+    await user.click(within(courseTabs).getByRole("tab", { name: "生物信息学" }));
+
+    expect(within(courseTabs).getByRole("tab", { name: "生物信息学" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /FASTA 序列入门/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /第一段 Python 代码/i })).not.toBeInTheDocument();
+  });
+
+  it("loads lesson details inside the course drawer without replacing the editor", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend();
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+
+    const detail = screen.getByRole("region", { name: "章节教程详情" });
+    expect(detail).toHaveTextContent("FASTA 序列入门");
+    await waitFor(() => {
+      expect(detail).toHaveTextContent("把 DNA 序列先当作普通字符串处理。");
+    });
+    expect(
+      within(detail).getByRole("heading", { level: 3, name: "FASTA 序列入门" }),
+    ).toBeInTheDocument();
+    expect(detail).toHaveTextContent('sequence = "ATGCGTAA"');
+    expect(detail).toHaveTextContent("GC 比例");
+    expect(detail).toHaveTextContent("统计 motif");
+    expect(screen.getByRole("button", { name: "返回章节列表" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(
+      `def gc_content(seq):
+    gc = seq.count("G") + seq.count("C")
+    return gc / len(seq)
+`,
+    );
+    expect(screen.queryByText("已打开课程页面：FASTA 序列入门")).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/courses/bioinformatics-basics/lessons/001-fasta-intro",
+    );
+
+    await user.click(screen.getByRole("button", { name: "返回章节列表" }));
+
+    expect(screen.getByRole("button", { name: /FASTA 序列入门/i })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "章节教程详情" })).not.toBeInTheDocument();
+  });
+
+  it("loads examples and tasks into the editor only after explicit commands", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "载入示例" })).toBeInTheDocument();
+    });
+
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    expect(editor).toHaveValue(`def gc_content(seq):
+    gc = seq.count("G") + seq.count("C")
+    return gc / len(seq)
+`);
+
+    await user.click(screen.getByRole("button", { name: "载入示例" }));
+
+    expect(editor).toHaveValue(lessonDetailResponse.examples[0].source);
+    expect(screen.getByText("gc-ratio.py")).toBeInTheDocument();
+    expect(screen.getByTestId("editor-source-kind")).toHaveTextContent("示例");
+    expect(screen.getByText("等待运行。")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "载入练习" }));
+
+    expect(editor).toHaveValue(lessonDetailResponse.tasks[0].starter_code);
+    expect(screen.getByText("count-motif.py")).toBeInTheDocument();
+    expect(screen.getByTestId("editor-source-kind")).toHaveTextContent("练习");
+  });
+
+  it("runs and analyzes the loaded exercise source", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend((source) => ({
+      status: "ok",
+      stdout: source.includes('motif = "ATG"') ? "2\n" : "unexpected source\n",
+      stderr: "",
+      error: null,
+    }));
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "载入练习" })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "运行" }));
+
+    await waitFor(() => {
+      const outputPanel = screen.getByText("运行输出").closest(".output-panel");
+      expect(outputPanel).not.toBeNull();
+      expect(within(outputPanel as HTMLElement).getByText("2")).toBeInTheDocument();
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/python/run", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ source: lessonDetailResponse.tasks[0].starter_code }),
+    });
+
+    await user.click(screen.getByRole("button", { name: "分析结构" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("tree", { name: "语法结构树" })).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/visualizations/syntax-structure",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ source: lessonDetailResponse.tasks[0].starter_code }),
+      },
+    );
+  });
+
+  it("highlights editor line numbers when selecting syntax structure nodes", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "分析结构" }));
+
+    const assignmentNode = (await screen.findByText("assignment")).closest(".syntax-node");
+    expect(assignmentNode).not.toBeNull();
+    await user.click(assignmentNode as HTMLElement);
+
+    expect(assignmentNode).toHaveAttribute("aria-selected", "true");
+    expect(container.querySelector('[data-line-number="1"]')).toHaveClass("line-number-highlighted");
+    expect(container.querySelector('[data-code-line-number="1"]')).toHaveClass(
+      "code-line-highlighted",
+    );
+    expect(container.querySelector('[data-line-number="2"]')).not.toHaveClass(
+      "line-number-highlighted",
+    );
+    expect(container.querySelector('[data-code-line-number="2"]')).not.toHaveClass(
+      "code-line-highlighted",
+    );
+  });
+
+  it("keeps only the editor and output modules in the main workbench", () => {
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+
+    render(<App />);
+
+    expect(screen.queryByRole("region", { name: "当前课程页面" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toBeInTheDocument();
+    expect(screen.getByText("运行输出")).toBeInTheDocument();
+  });
+
+  it("docks the editor to the right when the course drawer is open", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+
+    expect(screen.getByRole("region", { name: "Python 学习工作台" })).toHaveClass(
+      "course-open",
+    );
+    expect(screen.getByRole("region", { name: "代码工作区" })).toHaveClass("docked-course");
+  });
+
+  it("closes an open drawer when clicking the outside overlay", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    expect(screen.getByRole("complementary", { name: "课程导航" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "点击外部关闭抽屉" }));
+
+    expect(screen.queryByRole("complementary", { name: "课程导航" })).not.toBeInTheDocument();
+  });
+
+  it("updates the output panel when running the current code", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({ status: "ok", stdout: "hello from backend\n", stderr: "", error: null });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "运行" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("已完成")).toBeInTheDocument();
+      expect(screen.getByText("hello from backend")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "重新运行" })).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/python/run", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        source: `def gc_content(seq):
+    gc = seq.count("G") + seq.count("C")
+    return gc / len(seq)
+`,
+      }),
+    });
+  });
+
+  it("shows backend run errors and empty-source results in the output panel", async () => {
+    const user = userEvent.setup();
+    mockBackend((source) =>
+      source.trim().length === 0
+        ? {
+            status: "empty",
+            stdout: "",
+            stderr: "",
+            error: { type: "EmptySource", message: "没有可运行的代码。" },
+          }
+        : {
+            status: "error",
+            stdout: "",
+            stderr: "Traceback...\nValueError: bad data\n",
+            error: { type: "RuntimeError", message: "Python 代码运行失败。" },
+          },
+    );
+
+    render(<App />);
+
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    await user.clear(editor);
+    await user.click(screen.getByRole("button", { name: "运行" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("没有可运行的代码。")).toBeInTheDocument();
+    });
+
+    await user.type(editor, "raise ValueError('bad data')");
+    await user.click(screen.getByRole("button", { name: "运行" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/ValueError: bad data/)).toBeInTheDocument();
+    });
   });
 });
