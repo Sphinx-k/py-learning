@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   checkExercise,
   fetchCourseCatalog,
+  fetchExerciseCheckHistory,
   fetchLearningProgress,
   fetchLessonDetail,
   fetchRunHistory,
@@ -10,6 +11,7 @@ import {
 } from "../../shared/api/client";
 import type {
   CourseSection,
+  ExerciseCheckHistoryItem,
   ExerciseCheckResponse,
   LearningProgressItem,
   LearningProgressStatus,
@@ -275,6 +277,9 @@ export function Workbench() {
   const [exerciseCheckResult, setExerciseCheckResult] =
     useState<ExerciseCheckResponse | null>(null);
   const [exerciseCheckError, setExerciseCheckError] = useState<string | null>(null);
+  const [exerciseCheckHistory, setExerciseCheckHistory] = useState<ExerciseCheckHistoryItem[]>([]);
+  const [exerciseCheckHistoryLoading, setExerciseCheckHistoryLoading] = useState(false);
+  const [isExerciseCheckHistoryOpen, setExerciseCheckHistoryOpen] = useState(false);
   const [selectedSyntaxNodeId, setSelectedSyntaxNodeId] = useState<string | null>(null);
   const [selectedScopeSymbolId, setSelectedScopeSymbolId] = useState<string | null>(null);
   const [selectedFlowStepId, setSelectedFlowStepId] = useState<string | null>(null);
@@ -442,6 +447,28 @@ export function Workbench() {
     setExerciseCheckError(null);
   }
 
+  async function loadExerciseCheckHistory() {
+    if (!activeTaskContext) {
+      return;
+    }
+
+    setExerciseCheckHistoryLoading(true);
+
+    try {
+      const response = await fetchExerciseCheckHistory(
+        activeTaskContext.courseId,
+        activeTaskContext.lessonId,
+        activeTaskContext.taskId,
+        3,
+      );
+      setExerciseCheckHistory(response.items);
+    } catch {
+      setExerciseCheckHistory([]);
+    } finally {
+      setExerciseCheckHistoryLoading(false);
+    }
+  }
+
   function getLessonProgressStatus(
     courseId: string,
     lessonId: string,
@@ -604,6 +631,7 @@ export function Workbench() {
       });
       setExerciseCheckResult(result);
       setExerciseCheckState(result.passed ? "passed" : "failed");
+      await loadExerciseCheckHistory();
     } catch (error) {
       setExerciseCheckResult(null);
       setExerciseCheckState("error");
@@ -980,6 +1008,69 @@ export function Workbench() {
                     </li>
                   ))}
                 </ul>
+              ) : null}
+              <button
+                className={`exercise-check-history-toggle${
+                  isExerciseCheckHistoryOpen ? " open" : ""
+                }`}
+                type="button"
+                aria-expanded={isExerciseCheckHistoryOpen}
+                aria-controls="exercise-check-history-content"
+                onClick={() => {
+                  if (!isExerciseCheckHistoryOpen) {
+                    void loadExerciseCheckHistory();
+                  }
+                  setExerciseCheckHistoryOpen((current) => !current);
+                }}
+              >
+                <span>最近检查</span>
+                <span>
+                  {exerciseCheckHistoryLoading
+                    ? "读取中"
+                    : exerciseCheckHistory.length > 0
+                      ? `${exerciseCheckHistory.length} 条`
+                      : "无记录"}
+                </span>
+              </button>
+              {isExerciseCheckHistoryOpen ? (
+                <div
+                  className="exercise-check-history-content"
+                  id="exercise-check-history-content"
+                >
+                  {exerciseCheckHistory.length === 0 ? (
+                    <p className="run-history-message">还没有检查记录。</p>
+                  ) : (
+                    <div className="exercise-check-history-list">
+                      {exerciseCheckHistory.map((item, index) => (
+                        <div
+                          key={index}
+                          className={`exercise-check-history-item ${item.passed ? "passed" : "failed"}`}
+                        >
+                          <div className="exercise-check-history-item-header">
+                            <span className="exercise-check-history-item-time">
+                              {item.checked_at.includes(" ")
+                                ? item.checked_at.split(" ")[1]?.slice(0, 5)
+                                : item.checked_at.slice(0, 5)}
+                            </span>
+                            <span
+                              className={`exercise-check-history-item-badge ${item.passed ? "passed" : "failed"}`}
+                            >
+                              {item.passed ? "通过" : "需调整"}
+                            </span>
+                          </div>
+                          <ul className="exercise-check-history-item-results">
+                            {item.results.map((result) => (
+                              <li key={result.id} className={result.passed ? "passed" : "failed"}>
+                                <span>{result.title}</span>
+                                <span>{result.message}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ) : null}
             </section>
           ) : null}

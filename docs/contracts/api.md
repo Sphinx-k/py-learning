@@ -429,7 +429,7 @@ Response：
 
 `POST /api/exercises/check`
 
-根据课程内容中对应 task 的 `checks` 检查当前代码。此接口不写入运行历史，也不自动更新学习进度。
+根据课程内容中对应 task 的 `checks` 检查当前代码。此接口会同时将本次检查结果写入 `exercise_check_history` 表，供后续查询历史；如果所有检查通过且当前 lesson 进度为 `not_started`，会自动将进度标记为 `in_progress`。
 
 Request：
 
@@ -477,6 +477,47 @@ Response：
 ```
 
 未知课程、章节或任务返回 `404`。HTTP 非 `2xx` 表示请求格式、服务可用性或 contract 层错误。
+
+## Exercise Check History
+
+`GET /api/exercises/check-history?course_id=python-basics&lesson_id=001-getting-started&task_id=change-greeting&limit=5`
+
+Query（全部必填）：
+
+- `course_id`：课程标识。
+- `lesson_id`：章节标识。
+- `task_id`：任务标识。
+- `limit`：可选，默认 `5`，范围 `1` 到 `20`。
+
+Response：
+
+```json
+{
+  "items": [
+    {
+      "task_id": "change-greeting",
+      "course_id": "python-basics",
+      "lesson_id": "001-getting-started",
+      "passed": true,
+      "summary": "练习检查通过。",
+      "source": "def hello_sample(sample_name):\n    return f\"Hello, {sample_name}\"\n",
+      "results": [
+        {
+          "id": "returns-sample-name",
+          "title": "返回值包含 sample 名称",
+          "passed": true,
+          "message": "通过"
+        }
+      ],
+      "checked_at": "2026-07-09 12:30:00"
+    }
+  ]
+}
+```
+
+`items` 按最近检查倒序排列，每条记录包含当时的 `source` 和完整 `results`。前端可直接渲染最近检查的通过/失败明细。
+
+未知课程、章节或任务返回 `404`。
 
 ## Python Run
 

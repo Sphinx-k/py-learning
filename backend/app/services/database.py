@@ -44,3 +44,18 @@ def initialize_database(db_path: Path) -> None:
         _ensure_column(connection, "code_run_history", "status", "text not null default 'ok'")
         _ensure_column(connection, "code_run_history", "error_type", "text")
         _ensure_column(connection, "code_run_history", "error_message", "text")
+        connection.execute(
+            """
+            create table if not exists exercise_check_history (
+                id integer primary key autoincrement,
+                course_id text not null,
+                lesson_id text not null,
+                task_id text not null,
+                passed integer not null default 0,
+                summary text not null default '',
+                source text not null default '',
+                results_json text not null default '[]',
+                checked_at text not null default current_timestamp
+            )
+            """
+        )

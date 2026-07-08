@@ -1,6 +1,7 @@
 import type {
   CourseCatalogResponse,
   ExecutionFlowResponse,
+  ExerciseCheckHistoryResponse,
   ExerciseCheckRequest,
   ExerciseCheckResponse,
   LearningProgressItem,
@@ -169,4 +170,25 @@ export async function checkExercise(
   }
 
   return response.json() as Promise<ExerciseCheckResponse>;
+}
+
+export async function fetchExerciseCheckHistory(
+  courseId: string,
+  lessonId: string,
+  taskId: string,
+  limit = 3,
+): Promise<ExerciseCheckHistoryResponse> {
+  const params = new URLSearchParams({
+    course_id: courseId,
+    lesson_id: lessonId,
+    task_id: taskId,
+    limit: String(limit),
+  });
+  const response = await fetch(`${API_BASE_URL}/api/exercises/check-history?${params.toString()}`);
+
+  if (!response.ok) {
+    throw new Error(`练习检查历史请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExerciseCheckHistoryResponse>;
 }

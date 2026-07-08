@@ -800,6 +800,105 @@
   color: var(--color-danger);
 }
 
+.exercise-check-history-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 6px 7px;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.exercise-check-history-toggle:hover {
+  background: var(--color-paper);
+}
+
+.exercise-check-history-content {
+  max-height: 142px;
+  overflow: auto;
+  margin-top: 6px;
+}
+
+.exercise-check-history-list {
+  display: grid;
+  gap: 6px;
+}
+
+.exercise-check-history-item {
+  padding: 5px 7px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+
+.exercise-check-history-item.passed {
+  border-left: 2px solid color-mix(in srgb, var(--color-coral) 60%, transparent);
+}
+
+.exercise-check-history-item.failed {
+  border-left: 2px solid color-mix(in srgb, var(--color-danger) 52%, transparent);
+}
+
+.exercise-check-history-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exercise-check-history-item-time {
+  color: var(--color-muted);
+  font-family: var(--font-code);
+}
+
+.exercise-check-history-item-badge {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.exercise-check-history-item-badge.passed {
+  color: var(--color-coral-strong);
+  background: color-mix(in srgb, var(--color-coral) 14%, transparent);
+}
+
+.exercise-check-history-item-badge.failed {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+.exercise-check-history-item-results {
+  display: grid;
+  gap: 3px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-check-history-item-results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 10px;
+}
+
+.exercise-check-history-item-results li.passed span:first-child {
+  color: var(--color-coral-strong);
+}
+
+.exercise-check-history-item-results li.failed span:first-child {
+  color: var(--color-danger);
+}
+
 .run-history {
   min-height: 0;
   padding: 12px;

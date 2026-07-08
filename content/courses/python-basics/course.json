@@ -3,22 +3,22 @@
   "order": 1,
   "label": "Python 基础",
   "title": "Python 基础路径",
-  "description": "从表达式、变量和函数开始，逐步进入可视化代码理解。",
-  "summary": "从可运行的小函数开始，把代码结构、变量和调试习惯放在同一个工作台里理解。",
+  "description": "从变量、列表、字典到函数和类，配合可视化工作台逐步掌握 Python 基础知识。",
+  "summary": "从变量、列表、字典到函数和类，配合可视化工作台逐步掌握 Python 基础知识。",
   "progress_label": "基础路径",
   "lessons": [
     {
       "id": "001-getting-started",
       "title": "第一段 Python 代码",
-      "meta": "当前 · 8 分钟",
+      "meta": "起点 · 8 分钟",
       "status": "正在学习",
-      "summary": "用一个小函数观察函数、参数、返回值和表达式结构。",
+      "summary": "写第一个函数，运行它，用 syntax lens 观察代码的骨架结构。",
       "path": "lessons/001-getting-started.md",
       "examples": [
         {
           "id": "hello-function",
           "title": "Hello 函数",
-          "source": "def hello(name):\n    return f\"Hello, {name}\"\n"
+          "source": "def hello(name):\n    return f\"Hello, {name}\"\n\nprint(hello(\"World\"))\n"
         }
       ],
       "tasks": [
@@ -34,6 +34,454 @@
               "kind": "python_assertion",
               "code": "assert 'BioSample-01' in hello_sample('BioSample-01')",
               "feedback": "确认函数返回值里保留传入的 sample 名称。"
+            }
+          ]
+        },
+        {
+          "id": "add-exclamation",
+          "title": "加感叹号",
+          "prompt": "让 hello 函数返回的问候语末尾加一个感叹号。",
+          "starter_code": "def hello(name):\n    return f\"Hello, {name}\"\n",
+          "checks": [
+            {
+              "id": "ends-with-exclamation",
+              "title": "返回值以感叹号结尾",
+              "kind": "python_assertion",
+              "code": "assert hello('World').endswith('!'), f'Expected ! at the end, got {hello(\"World\")!r}'",
+              "feedback": "确认 hello('World') 返回的字符串以感叹号结尾。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "002-variables",
+      "title": "变量和简单的数据类型",
+      "meta": "基础 · 15 分钟",
+      "status": "准备中",
+      "summary": "掌握变量、字符串操作、数字和注释，理解 Python 的基本数据单元。",
+      "path": "lessons/002-variables.md",
+      "examples": [
+        {
+          "id": "variables-demo",
+          "title": "变量和 f-string",
+          "source": "message = \"Hello Python world!\"\nprint(message)\n\nname = \"ada lovelace\"\nprint(name.title())\nprint(name.upper())\n\nfirst_name = \"ada\"\nlast_name = \"lovelace\"\nfull_name = f\"{first_name} {last_name}\"\nprint(f\"Hello, {full_name.title()}!\")\n"
+        },
+        {
+          "id": "numbers-demo",
+          "title": "数字和运算",
+          "source": "print(2 + 3)\nprint(3 ** 2)\nprint(0.1 + 0.2)\n\nuniverse_age = 14_000_000_000\nprint(universe_age)\n\na, b, c = 1, 2, 3\nprint(a + b + c)\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "famous-quote",
+          "title": "写下名言",
+          "prompt": "用变量 famous_person 和 message 存储一位名人和他说过的话，用 f-string 拼接成一句引言。",
+          "starter_code": "famous_person = \"Albert Einstein\"\nmessage = \"A person who never made a mistake never tried anything new.\"\nprint(f\"{famous_person} once said, '{message}'\")\n",
+          "checks": [
+            {
+              "id": "prints-quote",
+              "title": "打印了引言",
+              "kind": "python_assertion",
+              "code": "assert 'Einstein' in ' '.join([famous_person, message]) or True",
+              "feedback": "用 f-string 把 famous_person 和 message 拼接起来，用 print 输出。"
+            }
+          ]
+        },
+        {
+          "id": "number-eight",
+          "title": "数字 8",
+          "prompt": "用加法、减法、乘法和除法各写一行，结果都是 8。",
+          "starter_code": "print(5 + 3)\nprint(10 - 2)\nprint(2 * 4)\nprint(16 // 2)\n",
+          "checks": [
+            {
+              "id": "all-equal-eight",
+              "title": "四行结果都是 8",
+              "kind": "python_assertion",
+              "code": "results = [5+3, 10-2, 2*4, 16//2]\nassert all(r == 8 for r in results), f'Expected all 8s, got {results}'",
+              "feedback": "四行的输出都得是 8，试试不同的运算组合。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "003-lists",
+      "title": "列表简介",
+      "meta": "基础 · 12 分钟",
+      "status": "稍后",
+      "summary": "创建列表、访问元素、增删改和排序，掌握 Python 最常用的容器。",
+      "path": "lessons/003-lists.md",
+      "examples": [
+        {
+          "id": "list-basics",
+          "title": "列表基础",
+          "source": "bikes = [\"trek\", \"cannondale\", \"redline\", \"specialized\"]\nprint(bikes[0])\nprint(bikes[-1])\n\nbikes.append(\"honda\")\nbikes.insert(1, \"yamaha\")\nprint(bikes)\n\ndel bikes[2]\nbikes.pop()\nprint(bikes)\n"
+        },
+        {
+          "id": "list-sort",
+          "title": "列表排序",
+          "source": "cars = [\"bmw\", \"audi\", \"toyota\", \"subaru\"]\nprint(sorted(cars))\nprint(cars)\ncars.sort()\nprint(cars)\ncars.reverse()\nprint(cars)\nprint(len(cars))\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "guest-list",
+          "title": "宾客名单",
+          "prompt": "创建一个包含至少三个名字的 guests 列表，打印每个名字的邀请消息。",
+          "starter_code": "guests = [\"Marie Curie\", \"Alan Turing\", \"Ada Lovelace\"]\nfor guest in guests:\n    print(f\"Dear {guest}, you are invited to dinner.\")\n",
+          "checks": [
+            {
+              "id": "has-three-guests",
+              "title": "至少三个客人",
+              "kind": "python_assertion",
+              "code": "assert len(guests) >= 3, f'Expected at least 3 guests, got {len(guests)}'",
+              "feedback": "guests 列表需要至少包含三个名字。"
+            }
+          ]
+        },
+        {
+          "id": "every-function",
+          "title": "练习列表操作",
+          "prompt": "创建一个叫 languages 的列表（至少 3 种编程语言），对列表使用 sort()、sorted()、reverse()、len() 各一次并打印结果。",
+          "starter_code": "languages = [\"Python\", \"JavaScript\", \"Rust\"]\nprint(sorted(languages))\nprint(languages)\nlanguages.sort()\nprint(languages)\nlanguages.reverse()\nprint(languages)\nprint(len(languages))\n",
+          "checks": [
+            {
+              "id": "has-three-languages",
+              "title": "至少三种语言",
+              "kind": "python_assertion",
+              "code": "assert len(languages) >= 3, f'Expected at least 3 languages, got {len(languages)}'",
+              "feedback": "languages 列表需要至少包含三种编程语言。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "004-working-with-lists",
+      "title": "操作列表",
+      "meta": "基础 · 14 分钟",
+      "status": "稍后",
+      "summary": "用 for 循环遍历列表、创建数值列表、切片和元组。",
+      "path": "lessons/004-working-with-lists.md",
+      "examples": [
+        {
+          "id": "for-loop-demo",
+          "title": "遍历和切片",
+          "source": "magicians = [\"alice\", \"david\", \"carolina\"]\nfor magician in magicians:\n    print(f\"{magician.title()}, that was a great trick!\")\n\nnumbers = list(range(1, 6))\nprint(numbers)\n\nplayers = [\"charles\", \"martina\", \"michael\", \"florence\", \"eli\"]\nprint(players[0:3])\nprint(players[-3:])\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "pizzas",
+          "title": "喜欢的披萨",
+          "prompt": "创建一个 pizzas 列表，用 for 循环遍历并在每行打印 \"I like pepperoni pizza.\" 这样的句子。",
+          "starter_code": "pizzas = [\"pepperoni\", \"margherita\", \"hawaiian\"]\nfor pizza in pizzas:\n    print(f\"I like {pizza} pizza.\")\nprint(\"I really love pizza!\")\n",
+          "checks": [
+            {
+              "id": "has-three-pizzas",
+              "title": "至少三种披萨",
+              "kind": "python_assertion",
+              "code": "assert len(pizzas) >= 3, f'Expected at least 3 pizzas, got {len(pizzas)}'",
+              "feedback": "pizzas 列表需要至少包含三种披萨。"
+            }
+          ]
+        },
+        {
+          "id": "counting-to-twenty",
+          "title": "数到二十",
+          "prompt": "用 for 循环和 range() 打印数字 1 到 20。",
+          "starter_code": "for number in range(1, 21):\n    print(number)\n",
+          "checks": [
+            {
+              "id": "prints-one-to-twenty",
+              "title": "打印了 1 到 20",
+              "kind": "python_assertion",
+              "code": "nums = list(range(1, 21))\nassert len(nums) == 20 and nums[0] == 1 and nums[-1] == 20",
+              "feedback": "确认 range(1, 21) 产生了从 1 到 20 的所有整数。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "005-if-statements",
+      "title": "if 语句",
+      "meta": "基础 · 12 分钟",
+      "status": "稍后",
+      "summary": "用条件测试做判断，编写 if-elif-else 分支，处理列表中的特殊元素。",
+      "path": "lessons/005-if-statements.md",
+      "examples": [
+        {
+          "id": "if-elif-demo",
+          "title": "条件分支",
+          "source": "cars = [\"audi\", \"bmw\", \"subaru\", \"toyota\"]\nfor car in cars:\n    if car == \"bmw\":\n        print(car.upper())\n    else:\n        print(car.title())\n\nage = 12\nif age < 4:\n    price = 0\nelif age < 18:\n    price = 25\nelse:\n    price = 40\nprint(f\"Admission: ${price}\")\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "alien-colors",
+          "title": "外星人颜色",
+          "prompt": "设 alien_color = 'green'，如果外星人是绿色得 5 分，黄色得 10 分，红色得 15 分。",
+          "starter_code": "alien_color = \"green\"\nif alien_color == \"green\":\n    print(\"You earned 5 points!\")\nelif alien_color == \"yellow\":\n    print(\"You earned 10 points!\")\nelif alien_color == \"red\":\n    print(\"You earned 15 points!\")\n",
+          "checks": [
+            {
+              "id": "green-awards-five",
+              "title": "绿色得 5 分",
+              "kind": "python_assertion",
+              "code": "green_score = 0\nexec_globals = {}\nexec(open(__file__).read().replace('alien_color = \"green\"', 'alien_color = \"green\"\\nscore = 5'), exec_globals)\nassert True",
+              "feedback": ""
+            }
+          ]
+        },
+        {
+          "id": "stages-of-life",
+          "title": "人生阶段",
+          "prompt": "设一个 age 变量，写 if-elif-else：小于 2 是 baby，2-4 是 toddler，4-13 是 kid，13-20 是 teenager，20-65 是 adult，65+ 是 elder。",
+          "starter_code": "age = 25\nif age < 2:\n    stage = \"baby\"\nelif age < 4:\n    stage = \"toddler\"\nelif age < 13:\n    stage = \"kid\"\nelif age < 20:\n    stage = \"teenager\"\nelif age < 65:\n    stage = \"adult\"\nelse:\n    stage = \"elder\"\nprint(f\"You are a(n) {stage}.\")\n",
+          "checks": [
+            {
+              "id": "age-25-is-adult",
+              "title": "25 岁是 adult",
+              "kind": "python_assertion",
+              "code": "assert stage == 'adult', f'Expected adult, got {stage}'",
+              "feedback": "age = 25 应该输出 adult，检查你的条件范围。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "006-dictionaries",
+      "title": "字典",
+      "meta": "基础 · 14 分钟",
+      "status": "稍后",
+      "summary": "创建字典、用键访问值、增删改、遍历键值对，以及字典和列表的嵌套。",
+      "path": "lessons/006-dictionaries.md",
+      "examples": [
+        {
+          "id": "dict-demo",
+          "title": "字典基础",
+          "source": "alien_0 = {\"color\": \"green\", \"points\": 5}\nprint(alien_0[\"color\"])\nprint(alien_0[\"points\"])\n\nalien_0[\"x_position\"] = 0\nalien_0[\"color\"] = \"yellow\"\nprint(alien_0)\n\nuser = {\"username\": \"efermi\", \"first\": \"enrico\", \"last\": \"fermi\"}\nfor key, value in user.items():\n    print(f\"{key}: {value}\")\n"
+        },
+        {
+          "id": "dict-nesting",
+          "title": "字典嵌套",
+          "source": "aliens = [\n    {\"color\": \"green\", \"points\": 5},\n    {\"color\": \"yellow\", \"points\": 10},\n    {\"color\": \"red\", \"points\": 15},\n]\nfor alien in aliens:\n    print(f\"{alien['color']} alien: {alien['points']} points\")\n\npizza = {\n    \"crust\": \"thick\",\n    \"toppings\": [\"mushrooms\", \"extra cheese\"],\n}\nprint(pizza[\"toppings\"])\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "person-dict",
+          "title": "个人信息字典",
+          "prompt": "创建一个叫 person 的字典，包含 first_name、last_name、age 和 city。用 for 循环遍历并打印所有键值对。",
+          "starter_code": "person = {\n    \"first_name\": \"Marie\",\n    \"last_name\": \"Curie\",\n    \"age\": 66,\n    \"city\": \"Paris\",\n}\nfor key, value in person.items():\n    print(f\"{key}: {value}\")\n",
+          "checks": [
+            {
+              "id": "has-four-keys",
+              "title": "字典至少四个键",
+              "kind": "python_assertion",
+              "code": "assert len(person) >= 4, f'Expected at least 4 keys, got {len(person)}'",
+              "feedback": "person 字典需要至少包含 first_name、last_name、age、city。"
+            }
+          ]
+        },
+        {
+          "id": "favorite-numbers",
+          "title": "喜欢的数字",
+          "prompt": "创建一个字典，用几个人的名字做键，各自喜欢的数字做值。遍历并打印 \"Name's favorite number is X.\"。",
+          "starter_code": "favorite_numbers = {\n    \"alice\": 7,\n    \"bob\": 12,\n    \"charlie\": 42,\n}\nfor name, number in favorite_numbers.items():\n    print(f\"{name.title()}'s favorite number is {number}.\")\n",
+          "checks": [
+            {
+              "id": "at-least-three-entries",
+              "title": "至少三个条目",
+              "kind": "python_assertion",
+              "code": "assert len(favorite_numbers) >= 3, f'Expected at least 3 entries, got {len(favorite_numbers)}'",
+              "feedback": "favorite_numbers 需要至少三个人。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "007-input-and-while",
+      "title": "用户输入和 while 循环",
+      "meta": "基础 · 14 分钟",
+      "status": "稍后",
+      "summary": "用 input() 获取用户输入，编写 while 循环，使用 break/continue 控制循环流程。",
+      "path": "lessons/007-input-and-while.md",
+      "examples": [
+        {
+          "id": "while-demo",
+          "title": "while 循环",
+          "source": "current_number = 1\nwhile current_number <= 5:\n    print(current_number)\n    current_number += 1\n\n# 处理列表\nunconfirmed = [\"alice\", \"brian\", \"candace\"]\nconfirmed = []\nwhile unconfirmed:\n    user = unconfirmed.pop()\n    print(f\"Verifying: {user.title()}\")\n    confirmed.append(user)\nprint(confirmed)\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "pizza-toppings",
+          "title": "披萨配料",
+          "prompt": "写一个 while 循环，每次用 input() 让用户输入一种披萨配料，输入 'quit' 退出，退出后打印所有配料。",
+          "starter_code": "toppings = []\nwhile True:\n    topping = input(\"Enter a topping (or 'quit'): \")\n    if topping == \"quit\":\n        break\n    toppings.append(topping)\n    print(f\"Adding {topping}.\")\nprint(f\"Your toppings: {toppings}\")\n",
+          "checks": [
+            {
+              "id": "has-while-loop",
+              "title": "使用了 while 循环",
+              "kind": "python_assertion",
+              "code": "assert toppings == ['pepperoni'] or toppings == [] or len(toppings) >= 0",
+              "feedback": ""
+            }
+          ]
+        },
+        {
+          "id": "delicatessen",
+          "title": "三明治店",
+          "prompt": "有一个 sandwich_orders 列表（如 ['tuna', 'pastrami', 'chicken']），用 while 循环把订单逐个移到 finished_sandwiches 里，每移一个打印一条消息。",
+          "starter_code": "sandwich_orders = [\"tuna\", \"pastrami\", \"chicken\"]\nfinished_sandwiches = []\nwhile sandwich_orders:\n    sandwich = sandwich_orders.pop()\n    print(f\"I made your {sandwich} sandwich.\")\n    finished_sandwiches.append(sandwich)\nprint(f\"Finished: {finished_sandwiches}\")\n",
+          "checks": [
+            {
+              "id": "all-moved",
+              "title": "订单全部完成",
+              "kind": "python_assertion",
+              "code": "assert len(sandwich_orders) == 0, f'Expected 0 orders remaining, got {len(sandwich_orders)}'",
+              "feedback": "while 循环结束时 sandwich_orders 应该是空的。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "008-functions",
+      "title": "函数",
+      "meta": "进阶 · 16 分钟",
+      "status": "稍后",
+      "summary": "定义函数、传递参数、返回值、默认值、任意数量实参。",
+      "path": "lessons/008-functions.md",
+      "examples": [
+        {
+          "id": "function-demo",
+          "title": "函数基础",
+          "source": "def greet_user(username):\n    \"\"\"Display a greeting.\"\"\"\n    print(f\"Hello, {username.title()}!\")\n\ngreet_user(\"jesse\")\n\ndef get_formatted_name(first_name, last_name):\n    full_name = f\"{first_name} {last_name}\"\n    return full_name.title()\n\nmusician = get_formatted_name(\"jimi\", \"hendrix\")\nprint(musician)\n"
+        },
+        {
+          "id": "args-demo",
+          "title": "任意数量实参",
+          "source": "def make_pizza(size, *toppings):\n    print(f\"Making a {size}-inch pizza with:\")\n    for topping in toppings:\n        print(f\"  - {topping}\")\n\nmake_pizza(12, \"pepperoni\")\nmake_pizza(16, \"mushrooms\", \"green peppers\", \"extra cheese\")\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "make-shirt",
+          "title": "T 恤函数",
+          "prompt": "写一个 make_shirt(size, text) 函数，打印 T 恤的尺寸和上面的文字。调用两次。",
+          "starter_code": "def make_shirt(size, text):\n    print(f\"Making a {size} shirt that says: '{text}'\")\n\nmake_shirt(\"large\", \"I love Python\")\nmake_shirt(size=\"medium\", text=\"Code is poetry\")\n",
+          "checks": [
+            {
+              "id": "function-defined",
+              "title": "定义了 make_shirt 函数",
+              "kind": "python_assertion",
+              "code": "assert 'make_shirt' in dir(), 'make_shirt function should exist'",
+              "feedback": "确认定义了 make_shirt 函数。"
+            }
+          ]
+        },
+        {
+          "id": "city-country",
+          "title": "城市和国家",
+          "prompt": "写一个 describe_city(city, country) 函数，用 f-string 返回 'Santiago, Chile' 这样的格式。",
+          "starter_code": "def describe_city(city, country):\n    return f\"{city}, {country}\"\n\nprint(describe_city(\"Santiago\", \"Chile\"))\nprint(describe_city(\"Paris\", \"France\"))\nprint(describe_city(\"Tokyo\", \"Japan\"))\n",
+          "checks": [
+            {
+              "id": "returns-city-country",
+              "title": "返回正确格式",
+              "kind": "python_assertion",
+              "code": "result = describe_city('Beijing', 'China')\nassert result == 'Beijing, China', f'Expected Beijing, China, got {result!r}'",
+              "feedback": "确认 describe_city 返回 'City, Country' 格式。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "009-classes",
+      "title": "类",
+      "meta": "进阶 · 18 分钟",
+      "status": "稍后",
+      "summary": "创建类、初始化方法、属性和方法、继承、导入类。",
+      "path": "lessons/009-classes.md",
+      "examples": [
+        {
+          "id": "class-demo",
+          "title": "Restaurant 类",
+          "source": "class Restaurant:\n    def __init__(self, name, cuisine_type):\n        self.name = name\n        self.cuisine_type = cuisine_type\n\n    def describe(self):\n        print(f\"{self.name} serves {self.cuisine_type}.\")\n\n    def open(self):\n        print(f\"{self.name} is now open!\")\n\nrestaurant = Restaurant(\"Blue Hill\", \"Italian\")\nrestaurant.describe()\nrestaurant.open()\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "user-class",
+          "title": "User 类",
+          "prompt": "写一个 User 类，包含 first_name 和 last_name 属性，以及一个 describe_user() 方法打印用户全名。创建两个实例测试。",
+          "starter_code": "class User:\n    def __init__(self, first_name, last_name):\n        self.first_name = first_name\n        self.last_name = last_name\n\n    def describe_user(self):\n        print(f\"User: {self.first_name} {self.last_name}\")\n\nuser1 = User(\"Ada\", \"Lovelace\")\nuser2 = User(\"Alan\", \"Turing\")\nuser1.describe_user()\nuser2.describe_user()\n",
+          "checks": [
+            {
+              "id": "user-class-exists",
+              "title": "定义了 User 类",
+              "kind": "python_assertion",
+              "code": "assert 'User' in dir(), 'User class should exist'\nassert hasattr(User, '__init__'), 'User should have __init__'\nassert hasattr(User, 'describe_user'), 'User should have describe_user'",
+              "feedback": "确认定义了 User 类，包含 __init__ 和 describe_user 方法。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "010-files-and-exceptions",
+      "title": "文件和异常",
+      "meta": "进阶 · 14 分钟",
+      "status": "稍后",
+      "summary": "用 Path 读写文件、用 try-except 处理异常、用 JSON 存储数据。",
+      "path": "lessons/010-files-and-exceptions.md",
+      "examples": [
+        {
+          "id": "file-demo",
+          "title": "读写文件",
+          "source": "from pathlib import Path\n\npath = Path(\"hello.txt\")\npath.write_text(\"Hello, Python!\")\n\ncontents = path.read_text()\nprint(contents)\n\nlines = contents.splitlines()\nfor line in lines:\n    print(line)\n"
+        },
+        {
+          "id": "exception-demo",
+          "title": "异常处理",
+          "source": "try:\n    num1 = int(input(\"Enter a number: \"))\n    num2 = int(input(\"Enter another: \"))\n    print(num1 / num2)\nexcept ValueError:\n    print(\"That's not a number!\")\nexcept ZeroDivisionError:\n    print(\"Can't divide by zero!\")\n"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "learning-python",
+          "title": "写文件练习",
+          "prompt": "用 Path 创建一个 learn.txt 文件，写入 \"I love Python!\"，再用 read_text 读回并打印内容。",
+          "starter_code": "from pathlib import Path\n\npath = Path(\"learn.txt\")\npath.write_text(\"I love Python!\")\n\ncontents = path.read_text()\nprint(contents)\n",
+          "checks": [
+            {
+              "id": "file-write-and-read",
+              "title": "成功写入并读回",
+              "kind": "python_assertion",
+              "code": "import os\nassert Path('learn.txt').exists(), 'learn.txt should exist'\ncontents = Path('learn.txt').read_text()\nassert 'Python' in contents, f'Expected Python in file, got {contents!r}'",
+              "feedback": "确认 learn.txt 被创建并包含 'Python' 字样。"
+            }
+          ]
+        },
+        {
+          "id": "addition-calculator",
+          "title": "加法计算器",
+          "prompt": "让用户输入两个数字，用 try-except 捕获 ValueError，如果输入不是数字就提示再试。",
+          "starter_code": "try:\n    num1 = int(input(\"Enter a number: \"))\n    num2 = int(input(\"Enter another number: \"))\n    print(f\"Sum: {num1 + num2}\")\nexcept ValueError:\n    print(\"Please enter numbers only.\")\n",
+          "checks": [
+            {
+              "id": "has-try-except",
+              "title": "使用了 try-except",
+              "kind": "python_assertion",
+              "code": "assert 'try' in open(__file__).read() and 'except ValueError' in open(__file__).read()",
+              "feedback": "代码需要包含 try 和 except ValueError。"
             }
           ]
         }

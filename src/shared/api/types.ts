@@ -200,3 +200,25 @@ export interface ExerciseCheckResponse {
   summary: string;
   results: ExerciseCheckResult[];
 }
+
+export interface ExerciseCheckHistoryResult {
+  id: string;
+  title: string;
+  passed: boolean;
+  message: string;
+}
+
+export interface ExerciseCheckHistoryItem {
+  task_id: string;
+  course_id: string;
+  lesson_id: string;
+  passed: boolean;
+  summary: string;
+  source: string;
+  results: ExerciseCheckHistoryResult[];
+  checked_at: string;
+}
+
+export interface ExerciseCheckHistoryResponse {
+  items: ExerciseCheckHistoryItem[];
+}

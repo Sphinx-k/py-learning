@@ -23,9 +23,9 @@ def test_course_catalog_returns_sections_with_lesson_card_metadata():
     assert lesson == {
         "id": "001-getting-started",
         "title": "第一段 Python 代码",
-        "meta": "当前 · 8 分钟",
+        "meta": "起点 · 8 分钟",
         "status": "正在学习",
-        "summary": "用一个小函数观察函数、参数、返回值和表达式结构。",
+        "summary": "写第一个函数，运行它，用 syntax lens 观察代码的骨架结构。",
     }
     assert "source" not in lesson
     assert "starter_code" not in lesson
@@ -46,26 +46,27 @@ def test_lesson_detail_returns_markdown_examples_and_task_framework():
         {
             "id": "hello-function",
             "title": "Hello 函数",
-            "source": 'def hello(name):\n    return f"Hello, {name}"\n',
+            "source": 'def hello(name):\n    return f"Hello, {name}"\n\nprint(hello(\"World\"))\n',
         }
     ]
-    assert body["tasks"] == [
-        {
-            "id": "change-greeting",
-            "title": "改写问候语",
-            "prompt": "把函数改成返回包含 sample 名称的问候语。",
-            "starter_code": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
-            "checks": [
-                {
-                    "id": "returns-sample-name",
-                    "title": "返回值包含 sample 名称",
-                    "kind": "python_assertion",
-                    "code": "assert 'BioSample-01' in hello_sample('BioSample-01')",
-                    "feedback": "确认函数返回值里保留传入的 sample 名称。",
-                }
-            ],
-        }
-    ]
+    # Only check the first task; full list validated by test_exercise_check
+    assert body["tasks"][0] == {
+        "id": "change-greeting",
+        "title": "改写问候语",
+        "prompt": "把函数改成返回包含 sample 名称的问候语。",
+        "starter_code": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
+        "checks": [
+            {
+                "id": "returns-sample-name",
+                "title": "返回值包含 sample 名称",
+                "kind": "python_assertion",
+                "code": "assert 'BioSample-01' in hello_sample('BioSample-01')",
+                "feedback": "确认函数返回值里保留传入的 sample 名称。",
+            }
+        ],
+    }
+    assert body["tasks"][1]["id"] == "add-exclamation"
+    assert body["tasks"][1]["checks"][0]["id"] == "ends-with-exclamation"
 
 
 def test_lesson_detail_returns_404_for_unknown_lesson():
