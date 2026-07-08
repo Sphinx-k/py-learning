@@ -125,6 +125,7 @@ export interface PythonRunRequest {
   source: string;
   stdin?: string;
   timeout_seconds?: number;
+  lesson_id?: string;
 }
 
 export interface PythonRunError {
@@ -137,6 +138,22 @@ export interface PythonRunResponse {
   stdout: string;
   stderr: string;
   error: PythonRunError | null;
+}
+
+export interface RunHistoryItem {
+  id: number;
+  lesson_id: string | null;
+  status: "ok" | "error" | "timeout" | "empty";
+  source: string;
+  stdout: string;
+  stderr: string;
+  error_type: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface RunHistoryResponse {
+  items: RunHistoryItem[];
 }
 
 export type LearningProgressStatus = "not_started" | "in_progress" | "completed";

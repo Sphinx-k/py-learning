@@ -7,6 +7,7 @@ import type {
   LessonDetailResponse,
   PythonRunRequest,
   PythonRunResponse,
+  RunHistoryResponse,
   ScopeResponse,
   SyntaxTreeResponse,
   UpdateLearningProgressRequest,
@@ -100,6 +101,23 @@ export async function runPythonCode(request: PythonRunRequest): Promise<PythonRu
   }
 
   return response.json() as Promise<PythonRunResponse>;
+}
+
+export async function fetchRunHistory(
+  lessonId: string,
+  limit = 5,
+): Promise<RunHistoryResponse> {
+  const params = new URLSearchParams({
+    lesson_id: lessonId,
+    limit: String(limit),
+  });
+  const response = await fetch(`${API_BASE_URL}/api/python/run-history?${params.toString()}`);
+
+  if (!response.ok) {
+    throw new Error(`运行历史请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<RunHistoryResponse>;
 }
 
 export async function fetchLearningProgress(): Promise<LearningProgressResponse> {

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLearningProgress, updateLessonProgress } from "./client";
+import {
+  fetchLearningProgress,
+  fetchRunHistory,
+  runPythonCode,
+  updateLessonProgress,
+} from "./client";
 
 function jsonResponse(body: unknown, status = 200) {
   return Promise.resolve(
@@ -62,5 +67,43 @@ describe("learning progress API client", () => {
       },
     );
     expect(result.status).toBe("in_progress");
+  });
+});
+
+describe("run history API client", () => {
+  it("sends lesson id when running Python code", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(
+      jsonResponse({
+        status: "ok",
+        stdout: "hi\n",
+        stderr: "",
+        error: null,
+      }),
+    );
+
+    await runPythonCode({ source: "print('hi')", lesson_id: "001-getting-started" });
+
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/python/run", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ source: "print('hi')", lesson_id: "001-getting-started" }),
+    });
+  });
+
+  it("fetches run history for a lesson", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(
+      jsonResponse({
+        items: [],
+      }),
+    );
+
+    const result = await fetchRunHistory("count-motif", 5);
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/python/run-history?lesson_id=count-motif&limit=5",
+    );
+    expect(result.items).toEqual([]);
   });
 });
