@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  checkExercise,
   fetchCourseCatalog,
   fetchLearningProgress,
   fetchLessonDetail,
@@ -9,6 +10,7 @@ import {
 } from "../../shared/api/client";
 import type {
   CourseSection,
+  ExerciseCheckResponse,
   LearningProgressItem,
   LearningProgressStatus,
   LessonDetailResponse,
@@ -24,12 +26,21 @@ import "./Workbench.css";
 type RunState = "idle" | "running" | "done" | "error";
 type EditorSourceKind = "initial" | "example" | "task" | "history";
 type LensView = "syntax" | "scope" | "flow";
+type ExerciseCheckState = "idle" | "checking" | "passed" | "failed" | "error";
 
 const editorSourceKindLabels: Record<EditorSourceKind, string> = {
   initial: "初始代码",
   example: "示例",
   task: "练习",
   history: "历史",
+};
+
+const exerciseCheckStateLabels: Record<ExerciseCheckState, string> = {
+  idle: "未检查",
+  checking: "检查中",
+  passed: "通过",
+  failed: "需要调整",
+  error: "检查失败",
 };
 
 interface LocalLessonPage {
@@ -47,6 +58,12 @@ interface LocalCourseTrack {
   summary: string;
   progress_label: string;
   lessons: LocalLessonPage[];
+}
+
+interface ActiveTaskContext {
+  courseId: string;
+  lessonId: string;
+  taskId: string;
 }
 
 const initialEditorSource = `def gc_content(seq):
@@ -253,6 +270,11 @@ export function Workbench() {
   const [source, setSource] = useState(initialEditorSource);
   const [editorFileId, setEditorFileId] = useState(initialLesson.id);
   const [editorSourceKind, setEditorSourceKind] = useState<EditorSourceKind>("initial");
+  const [activeTaskContext, setActiveTaskContext] = useState<ActiveTaskContext | null>(null);
+  const [exerciseCheckState, setExerciseCheckState] = useState<ExerciseCheckState>("idle");
+  const [exerciseCheckResult, setExerciseCheckResult] =
+    useState<ExerciseCheckResponse | null>(null);
+  const [exerciseCheckError, setExerciseCheckError] = useState<string | null>(null);
   const [selectedSyntaxNodeId, setSelectedSyntaxNodeId] = useState<string | null>(null);
   const [selectedScopeSymbolId, setSelectedScopeSymbolId] = useState<string | null>(null);
   const [selectedFlowStepId, setSelectedFlowStepId] = useState<string | null>(null);
@@ -377,6 +399,7 @@ export function Workbench() {
           : "需查看";
   const runButtonLabel =
     runState === "running" ? "运行中" : runState === "idle" ? "运行" : "重新运行";
+  const exerciseFeedbackLabel = exerciseCheckStateLabels[exerciseCheckState];
 
   useEffect(() => {
     const activeLensSpan = previewLensSpan ?? selectedLensSpan;
@@ -411,6 +434,12 @@ export function Workbench() {
     setSelectedFlowStepId(null);
     setSelectedLensSpan(null);
     setPreviewLensSpan(null);
+  }
+
+  function resetExerciseFeedback() {
+    setExerciseCheckState("idle");
+    setExerciseCheckResult(null);
+    setExerciseCheckError(null);
   }
 
   function getLessonProgressStatus(
@@ -558,14 +587,41 @@ export function Workbench() {
     }
   }
 
+  async function checkCurrentExercise() {
+    if (!activeTaskContext) {
+      return;
+    }
+
+    setExerciseCheckState("checking");
+    setExerciseCheckError(null);
+
+    try {
+      const result = await checkExercise({
+        course_id: activeTaskContext.courseId,
+        lesson_id: activeTaskContext.lessonId,
+        task_id: activeTaskContext.taskId,
+        source,
+      });
+      setExerciseCheckResult(result);
+      setExerciseCheckState(result.passed ? "passed" : "failed");
+    } catch (error) {
+      setExerciseCheckResult(null);
+      setExerciseCheckState("error");
+      setExerciseCheckError(error instanceof Error ? error.message : "练习检查请求失败。");
+    }
+  }
+
   function loadSourceToEditor(
     nextSource: string,
     nextFileId: string,
     nextSourceKind: EditorSourceKind,
+    nextTaskContext: ActiveTaskContext | null = null,
   ) {
     setSource(nextSource);
     setEditorFileId(nextFileId);
     setEditorSourceKind(nextSourceKind);
+    setActiveTaskContext(nextSourceKind === "task" ? nextTaskContext : null);
+    resetExerciseFeedback();
     clearLensSelection();
     setRunState("idle");
     setOutput("等待运行。");
@@ -575,6 +631,8 @@ export function Workbench() {
     setSource(item.source);
     setEditorFileId(item.lesson_id ?? editorFileId);
     setEditorSourceKind("history");
+    setActiveTaskContext(null);
+    resetExerciseFeedback();
     clearLensSelection();
     setRunState("idle");
     setOutput("等待运行。");
@@ -712,7 +770,13 @@ export function Workbench() {
                     <button
                       className="lesson-load-button"
                       type="button"
-                      onClick={() => loadSourceToEditor(task.starter_code, task.id, "task")}
+                      onClick={() =>
+                        loadSourceToEditor(task.starter_code, task.id, "task", {
+                          courseId: activeTrack.id,
+                          lessonId: drawerLesson.id,
+                          taskId: task.id,
+                        })
+                      }
                     >
                       载入练习
                     </button>
@@ -861,6 +925,9 @@ export function Workbench() {
                 value={source}
                 onChange={(event) => {
                   setSource(event.target.value);
+                  if (editorSourceKind === "task") {
+                    resetExerciseFeedback();
+                  }
                   clearLensSelection();
                   setRunState("idle");
                   setOutput("等待运行。");
@@ -872,7 +939,11 @@ export function Workbench() {
           </div>
         </div>
 
-        <div className={`run-console${isRunHistoryOpen ? " history-open" : ""}`}>
+        <div
+          className={`run-console${isRunHistoryOpen ? " history-open" : " history-collapsed"}${
+            editorSourceKind === "task" && activeTaskContext ? " with-feedback" : ""
+          }`}
+        >
           <div className="output-panel" aria-live="polite">
             <div className="output-header">
               <span>运行输出</span>
@@ -880,6 +951,38 @@ export function Workbench() {
             </div>
             <pre>{output}</pre>
           </div>
+
+          {editorSourceKind === "task" && activeTaskContext ? (
+            <section className={`exercise-feedback ${exerciseCheckState}`} aria-label="练习反馈">
+              <div className="exercise-feedback-header">
+                <span>练习反馈</span>
+                <span className="exercise-feedback-state">{exerciseFeedbackLabel}</span>
+              </div>
+              <div className="exercise-feedback-body">
+                <p>{exerciseCheckError ?? exerciseCheckResult?.summary ?? "待检查"}</p>
+                <button
+                  className="exercise-check-button"
+                  type="button"
+                  disabled={exerciseCheckState === "checking"}
+                  onClick={() => {
+                    void checkCurrentExercise();
+                  }}
+                >
+                  {exerciseCheckState === "checking" ? "检查中" : "检查练习"}
+                </button>
+              </div>
+              {exerciseCheckResult ? (
+                <ul className="exercise-check-list">
+                  {exerciseCheckResult.results.map((result) => (
+                    <li key={result.id} className={result.passed ? "passed" : "failed"}>
+                      <span>{result.title}</span>
+                      <span>{result.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           <section
             className={`run-history${isRunHistoryOpen ? " open" : " collapsed"}`}

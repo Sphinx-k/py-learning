@@ -60,7 +60,15 @@ const lessonDetailResponse = {
       title: "统计 motif",
       prompt: "在一段 DNA 序列里统计短 motif 出现的次数。",
       starter_code: 'sequence = "ATGCGATGAC"\nmotif = "ATG"\n\nprint(sequence.count(motif))\n',
-      checks: [],
+      checks: [
+        {
+          id: "prints-motif-count",
+          title: "输出 motif 次数",
+          kind: "python_assertion",
+          code: "assert sequence.count(motif) == 2",
+          feedback: "确认代码仍然统计 ATG 出现的次数。",
+        },
+      ],
     },
   ],
 };
@@ -261,6 +269,17 @@ interface MockRunHistoryItem {
   created_at: string;
 }
 
+interface MockExerciseCheckResponse {
+  passed: boolean;
+  summary: string;
+  results: Array<{
+    id: string;
+    title: string;
+    passed: boolean;
+    message: string;
+  }>;
+}
+
 interface MockBackendOptions {
   runResponse?:
     | {
@@ -277,6 +296,7 @@ interface MockBackendOptions {
       });
   progressItems?: MockProgressItem[];
   runHistoryItems?: MockRunHistoryItem[];
+  exerciseCheckResponse?: MockExerciseCheckResponse;
 }
 
 function mockBackend(
@@ -354,6 +374,16 @@ function mockBackend(
         .filter((item) => lessonId === null || item.lesson_id === lessonId)
         .slice(0, limit);
       return jsonResponse({ items });
+    }
+
+    if (url.endsWith("/api/exercises/check")) {
+      return jsonResponse(
+        options.exerciseCheckResponse ?? {
+          passed: true,
+          summary: "练习检查通过。",
+          results: [],
+        },
+      );
     }
 
     if (url.endsWith("/api/visualizations/syntax-structure")) {
@@ -845,6 +875,82 @@ describe("App", () => {
     );
   });
 
+  it("checks a loaded exercise and shows feedback", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({
+      exerciseCheckResponse: {
+        passed: true,
+        summary: "练习检查通过。",
+        results: [
+          {
+            id: "prints-motif-count",
+            title: "输出 motif 次数",
+            passed: true,
+            message: "通过",
+          },
+        ],
+      },
+    });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    const feedback = await screen.findByRole("region", { name: "练习反馈" });
+    expect(feedback).toHaveTextContent("练习检查通过。");
+    expect(feedback).toHaveTextContent("输出 motif 次数");
+    expect(feedback).toHaveTextContent("通过");
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/exercises/check", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        course_id: "bioinformatics-basics",
+        lesson_id: "001-fasta-intro",
+        task_id: "count-motif",
+        source: lessonDetailResponse.tasks[0].starter_code,
+      }),
+    });
+  });
+
+  it("clears exercise feedback after editing the checked source", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      exerciseCheckResponse: {
+        passed: false,
+        summary: "还有 1 项需要调整。",
+        results: [
+          {
+            id: "prints-motif-count",
+            title: "输出 motif 次数",
+            passed: false,
+            message: "确认代码仍然统计 ATG 出现的次数。",
+          },
+        ],
+      },
+    });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    expect(await screen.findByText("还有 1 项需要调整。")).toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: /python code editor/i }), "\nprint('again')");
+
+    expect(screen.queryByText("还有 1 项需要调整。")).not.toBeInTheDocument();
+    expect(screen.getByText("待检查")).toBeInTheDocument();
+  });
+
   it("highlights editor line numbers when selecting syntax structure nodes", async () => {
     const user = userEvent.setup();
     mockBackend();
@@ -956,12 +1062,15 @@ describe("App", () => {
     render(<App />);
 
     const toggle = await screen.findByRole("button", { name: /最近运行/ });
+    const runConsole = toggle.closest(".run-console");
+    const historyRegion = screen.getByRole("region", { name: "最近运行" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(runConsole).toHaveClass("history-collapsed");
+    expect(historyRegion).toHaveClass("collapsed");
     expect(screen.queryByText("saved")).not.toBeInTheDocument();
 
     await user.click(toggle);
 
-    const historyRegion = screen.getByRole("region", { name: "最近运行" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(within(historyRegion).getByText("saved")).toBeInTheDocument();
 
