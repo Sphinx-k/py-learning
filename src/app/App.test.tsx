@@ -1065,6 +1065,7 @@ describe("App", () => {
     const runConsole = toggle.closest(".run-console");
     const historyRegion = screen.getByRole("region", { name: "最近运行" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveClass("run-history-side-tab");
     expect(runConsole).toHaveClass("history-collapsed");
     expect(historyRegion).toHaveClass("collapsed");
     expect(screen.queryByText("saved")).not.toBeInTheDocument();

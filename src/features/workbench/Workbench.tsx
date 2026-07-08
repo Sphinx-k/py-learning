@@ -989,7 +989,7 @@ export function Workbench() {
             aria-label="最近运行"
           >
             <button
-              className="run-history-toggle"
+              className={`run-history-toggle${isRunHistoryOpen ? "" : " run-history-side-tab"}`}
               type="button"
               aria-expanded={isRunHistoryOpen}
               aria-controls="run-history-content"

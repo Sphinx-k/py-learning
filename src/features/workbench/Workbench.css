@@ -820,10 +820,44 @@
 
 .run-console.history-collapsed .run-history {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  top: 50%;
+  right: -46px;
+  bottom: auto;
   z-index: 8;
-  width: 154px;
+  width: 34px;
+  transform: translateY(-50%);
+}
+
+.run-history-toggle.run-history-side-tab {
+  width: 34px;
+  min-height: 92px;
+  justify-content: center;
+  padding: 10px 0;
+  color: var(--color-paper);
+  background: var(--color-charcoal);
+  border-color: rgba(245, 244, 238, 0.14);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  box-shadow: 0 12px 30px rgba(31, 30, 29, 0.18);
+  font-size: 12px;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+}
+
+.run-history-toggle.run-history-side-tab:hover {
+  color: var(--color-charcoal);
+  background: var(--color-coral);
+  border-color: var(--color-coral);
+}
+
+.run-history-toggle.run-history-side-tab span:first-child {
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.run-history-toggle.run-history-side-tab span:last-child {
+  display: none;
 }
 
 .run-history-toggle {
