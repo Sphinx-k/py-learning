@@ -1,11 +1,15 @@
 import type {
   CourseCatalogResponse,
   ExecutionFlowResponse,
+  LearningProgressItem,
+  LearningProgressResponse,
+  LearningProgressStatus,
   LessonDetailResponse,
   PythonRunRequest,
   PythonRunResponse,
   ScopeResponse,
   SyntaxTreeResponse,
+  UpdateLearningProgressRequest,
 } from "./types";
 
 const metaEnv = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env;
@@ -96,4 +100,35 @@ export async function runPythonCode(request: PythonRunRequest): Promise<PythonRu
   }
 
   return response.json() as Promise<PythonRunResponse>;
+}
+
+export async function fetchLearningProgress(): Promise<LearningProgressResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/progress`);
+
+  if (!response.ok) {
+    throw new Error(`学习进度请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<LearningProgressResponse>;
+}
+
+export async function updateLessonProgress(
+  courseId: string,
+  lessonId: string,
+  status: LearningProgressStatus,
+): Promise<LearningProgressItem> {
+  const request: UpdateLearningProgressRequest = { status };
+  const response = await fetch(`${API_BASE_URL}/api/progress/${courseId}/${lessonId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    throw new Error(`学习进度更新失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<LearningProgressItem>;
 }

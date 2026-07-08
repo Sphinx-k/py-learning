@@ -138,3 +138,20 @@ export interface PythonRunResponse {
   stderr: string;
   error: PythonRunError | null;
 }
+
+export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
+
+export interface LearningProgressItem {
+  course_id: string;
+  lesson_id: string;
+  status: LearningProgressStatus;
+  updated_at: string;
+}
+
+export interface LearningProgressResponse {
+  items: LearningProgressItem[];
+}
+
+export interface UpdateLearningProgressRequest {
+  status: LearningProgressStatus;
+}
