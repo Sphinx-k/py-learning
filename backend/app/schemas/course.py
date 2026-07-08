@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -28,12 +30,20 @@ class LessonExample(BaseModel):
     source: str
 
 
+class LessonTaskCheck(BaseModel):
+    id: str
+    title: str
+    kind: Literal["python_assertion"]
+    code: str
+    feedback: str
+
+
 class LessonTask(BaseModel):
     id: str
     title: str
     prompt: str
     starter_code: str
-    checks: list[str] = Field(default_factory=list)
+    checks: list[LessonTaskCheck] = Field(default_factory=list)
 
 
 class LessonDetailResponse(BaseModel):
@@ -43,4 +53,3 @@ class LessonDetailResponse(BaseModel):
     body_markdown: str
     examples: list[LessonExample] = Field(default_factory=list)
     tasks: list[LessonTask] = Field(default_factory=list)
-

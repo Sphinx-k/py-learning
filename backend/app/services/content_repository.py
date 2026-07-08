@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.schemas.course import CourseSection, LessonCard, LessonDetailResponse
+from app.schemas.course import CourseSection, LessonCard, LessonDetailResponse, LessonTask
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONTENT_ROOT = PROJECT_ROOT / "content" / "courses"
@@ -44,6 +44,15 @@ def get_lesson_detail(course_id: str, lesson_id: str) -> LessonDetailResponse:
         examples=lesson.get("examples", []),
         tasks=lesson.get("tasks", []),
     )
+
+
+def get_lesson_task(course_id: str, lesson_id: str, task_id: str) -> LessonTask:
+    detail = get_lesson_detail(course_id, lesson_id)
+    for task in detail.tasks:
+        if task.id == task_id:
+            return task
+
+    raise ContentNotFoundError("Task not found")
 
 
 def _course_to_section(course: dict[str, Any]) -> CourseSection:

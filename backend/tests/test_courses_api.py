@@ -55,7 +55,15 @@ def test_lesson_detail_returns_markdown_examples_and_task_framework():
             "title": "改写问候语",
             "prompt": "把函数改成返回包含 sample 名称的问候语。",
             "starter_code": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
-            "checks": [],
+            "checks": [
+                {
+                    "id": "returns-sample-name",
+                    "title": "返回值包含 sample 名称",
+                    "kind": "python_assertion",
+                    "code": "assert 'BioSample-01' in hello_sample('BioSample-01')",
+                    "feedback": "确认函数返回值里保留传入的 sample 名称。",
+                }
+            ],
         }
     ]
 
@@ -67,4 +75,3 @@ def test_lesson_detail_returns_404_for_unknown_lesson():
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Lesson not found"
-
