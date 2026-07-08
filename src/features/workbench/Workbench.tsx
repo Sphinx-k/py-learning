@@ -266,6 +266,7 @@ export function Workbench() {
   const [runHistory, setRunHistory] = useState<RunHistoryItem[]>([]);
   const [runHistoryLoading, setRunHistoryLoading] = useState(false);
   const [runHistoryError, setRunHistoryError] = useState<string | null>(null);
+  const [isRunHistoryOpen, setRunHistoryOpen] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -871,7 +872,7 @@ export function Workbench() {
           </div>
         </div>
 
-        <div className="run-console">
+        <div className={`run-console${isRunHistoryOpen ? " history-open" : ""}`}>
           <div className="output-panel" aria-live="polite">
             <div className="output-header">
               <span>运行输出</span>
@@ -880,40 +881,59 @@ export function Workbench() {
             <pre>{output}</pre>
           </div>
 
-          <section className="run-history" aria-label="最近运行">
-            <div className="run-history-header">
-              <h3>最近运行</h3>
-              {runHistoryLoading ? <span>读取中</span> : null}
-            </div>
+          <section
+            className={`run-history${isRunHistoryOpen ? " open" : " collapsed"}`}
+            aria-label="最近运行"
+          >
+            <button
+              className="run-history-toggle"
+              type="button"
+              aria-expanded={isRunHistoryOpen}
+              aria-controls="run-history-content"
+              onClick={() => setRunHistoryOpen((current) => !current)}
+            >
+              <span>最近运行</span>
+              <span>
+                {runHistoryLoading
+                  ? "读取中"
+                  : runHistory.length > 0
+                    ? `${runHistory.length} 条`
+                    : "无记录"}
+              </span>
+            </button>
 
-            {runHistoryError ? <p className="run-history-message">{runHistoryError}</p> : null}
-            {!runHistoryError && runHistory.length === 0 ? (
-              <p className="run-history-message">还没有运行记录。</p>
-            ) : null}
+            {isRunHistoryOpen ? (
+              <div className="run-history-content" id="run-history-content">
+                {runHistoryError ? <p className="run-history-message">{runHistoryError}</p> : null}
+                {!runHistoryError && runHistory.length === 0 ? (
+                  <p className="run-history-message">还没有运行记录。</p>
+                ) : null}
 
-            {runHistory.length > 0 ? (
-              <div className="run-history-list">
-                {runHistory.map((item) => {
-                  const summary = summarizeRunHistoryItem(item);
+                {runHistory.length > 0 ? (
+                  <div className="run-history-list">
+                    {runHistory.map((item) => {
+                      const summary = summarizeRunHistoryItem(item);
 
-                  return (
-                    <button
-                      className="run-history-item"
-                      key={item.id}
-                      type="button"
-                      aria-label={`载回 ${summary}`}
-                      onClick={() => restoreRunHistoryItem(item)}
-                    >
-                      <span className={`run-history-status ${item.status}`}>
-                        {formatRunHistoryStatus(item.status)}
-                      </span>
-                      <span className="run-history-summary">{summary}</span>
-                      <span className="run-history-time">
-                        {formatRunHistoryTime(item.created_at)}
-                      </span>
-                    </button>
-                  );
-                })}
+                      return (
+                        <button
+                          className="run-history-item"
+                          key={item.id}
+                          type="button"
+                          aria-label={`载回 ${summary}`}
+                          onClick={() => restoreRunHistoryItem(item)}
+                        >
+                          <span className={`run-history-status ${item.status}`}>
+                            {formatRunHistoryStatus(item.status)}
+                          </span>
+                          <span className="run-history-summary">{summary}</span>
+                          <span className="run-history-time">
+                            {formatRunHistoryTime(item.created_at)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </section>

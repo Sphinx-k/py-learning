@@ -935,7 +935,8 @@ describe("App", () => {
     });
   });
 
-  it("loads and shows run history for the current editor file", async () => {
+  it("keeps run history collapsed until the user opens it", async () => {
+    const user = userEvent.setup();
     mockBackend({
       runHistoryItems: [
         {
@@ -954,19 +955,43 @@ describe("App", () => {
 
     render(<App />);
 
-    const historyRegion = await screen.findByRole("region", { name: "最近运行" });
-    expect(within(historyRegion).getByText("最近运行")).toBeInTheDocument();
+    const toggle = await screen.findByRole("button", { name: /最近运行/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("saved")).not.toBeInTheDocument();
+
+    await user.click(toggle);
+
+    const historyRegion = screen.getByRole("region", { name: "最近运行" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(within(historyRegion).getByText("saved")).toBeInTheDocument();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("saved")).not.toBeInTheDocument();
   });
 
-  it("refreshes run history after running code", async () => {
+  it("refreshes run history after running code without opening it", async () => {
     const user = userEvent.setup();
     const fetchSpy = mockBackend({
-      runHistoryItems: [],
+      runHistoryItems: [
+        {
+          id: 3,
+          lesson_id: "001-getting-started",
+          status: "ok",
+          source: "print('after run')",
+          stdout: "after run\n",
+          stderr: "",
+          error_type: null,
+          error_message: null,
+          created_at: "2026-07-09 08:02:00",
+        },
+      ],
     });
 
     render(<App />);
 
+    const toggle = await screen.findByRole("button", { name: /最近运行/ });
     await user.click(screen.getByRole("button", { name: "运行" }));
 
     await waitFor(() => {
@@ -974,6 +999,8 @@ describe("App", () => {
         "http://127.0.0.1:8765/api/python/run-history?lesson_id=001-getting-started&limit=5",
       );
     });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("after run")).not.toBeInTheDocument();
   });
 
   it("loads a run history source into the editor without running it", async () => {
@@ -996,6 +1023,7 @@ describe("App", () => {
 
     render(<App />);
 
+    await user.click(await screen.findByRole("button", { name: /最近运行/ }));
     await user.click(await screen.findByRole("button", { name: /载回.*bad/ }));
 
     expect(screen.getByDisplayValue("print('from history')")).toBeInTheDocument();
