@@ -2,6 +2,17 @@ import sqlite3
 from pathlib import Path
 
 
+def _ensure_column(
+    connection: sqlite3.Connection,
+    table: str,
+    column: str,
+    definition: str,
+) -> None:
+    columns = {row[1] for row in connection.execute(f"pragma table_info({table})")}
+    if column not in columns:
+        connection.execute(f"alter table {table} add column {column} {definition}")
+
+
 def initialize_database(db_path: Path) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -30,3 +41,6 @@ def initialize_database(db_path: Path) -> None:
             )
             """
         )
+        _ensure_column(connection, "code_run_history", "status", "text not null default 'ok'")
+        _ensure_column(connection, "code_run_history", "error_type", "text")
+        _ensure_column(connection, "code_run_history", "error_message", "text")
