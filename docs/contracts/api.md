@@ -419,9 +419,12 @@ Request：
 {
   "source": "print('hello')",
   "stdin": "",
-  "timeout_seconds": 3
+  "timeout_seconds": 3,
+  "lesson_id": "001-getting-started"
 }
 ```
+
+`lesson_id` 可选。Workbench 传入当前 editor file id 时，backend 会把本次运行结果保存到本地运行历史；未传入时保持旧行为，只返回运行结果。
 
 Response：
 
@@ -442,6 +445,37 @@ Response：
 - `timeout`：运行超过 `timeout_seconds`。
 
 运行失败仍返回 `200 OK`，因为 backend 成功完成了运行请求并返回了可展示的运行结果。HTTP 非 `2xx` 表示请求格式、服务可用性或 contract 层错误。
+
+## Run History
+
+`GET /api/python/run-history?lesson_id=001-getting-started&limit=5`
+
+Query：
+
+- `lesson_id`：可选。传入时只返回该 editor file 的运行历史。
+- `limit`：可选，默认 `5`，范围 `1` 到 `20`。
+
+Response：
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "lesson_id": "001-getting-started",
+      "status": "ok",
+      "source": "print('hello')",
+      "stdout": "hello\n",
+      "stderr": "",
+      "error_type": null,
+      "error_message": null,
+      "created_at": "2026-07-09 00:30:00"
+    }
+  ]
+}
+```
+
+`items` 按最近运行倒序排列。`status` 与 Python Run 的 `status` 保持一致。`error_type` 和 `error_message` 在没有错误时为 `null`。
 ## Learning Progress
 
 学习进度接口使用本地 SQLite 保存个人章节状态。课程内容仍来自 `content/`，学习进度是用户数据，不写回课程 JSON。
