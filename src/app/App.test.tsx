@@ -249,6 +249,18 @@ interface MockProgressItem {
   updated_at: string;
 }
 
+interface MockRunHistoryItem {
+  id: number;
+  lesson_id: string;
+  status: "ok" | "error" | "timeout" | "empty";
+  source: string;
+  stdout: string;
+  stderr: string;
+  error_type: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
 interface MockBackendOptions {
   runResponse?:
     | {
@@ -264,6 +276,7 @@ interface MockBackendOptions {
         error: { type: string; message: string } | null;
       });
   progressItems?: MockProgressItem[];
+  runHistoryItems?: MockRunHistoryItem[];
 }
 
 function mockBackend(
@@ -291,6 +304,7 @@ function mockBackend(
     error: null,
   };
   let progressItems = options.progressItems ?? [];
+  const runHistoryItems = options.runHistoryItems ?? [];
 
   return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = input.toString();
@@ -330,6 +344,16 @@ function mockBackend(
       const request = JSON.parse(init?.body?.toString() ?? "{}") as { source?: string };
       const body = typeof runResponse === "function" ? runResponse(request.source ?? "") : runResponse;
       return jsonResponse(body);
+    }
+
+    if (url.includes("/api/python/run-history")) {
+      const parsedUrl = new URL(url);
+      const lessonId = parsedUrl.searchParams.get("lesson_id");
+      const limit = Number.parseInt(parsedUrl.searchParams.get("limit") ?? "5", 10);
+      const items = runHistoryItems
+        .filter((item) => lessonId === null || item.lesson_id === lessonId)
+        .slice(0, limit);
+      return jsonResponse({ items });
     }
 
     if (url.endsWith("/api/visualizations/syntax-structure")) {
@@ -798,7 +822,10 @@ describe("App", () => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ source: lessonDetailResponse.tasks[0].starter_code }),
+      body: JSON.stringify({
+        lesson_id: "count-motif",
+        source: lessonDetailResponse.tasks[0].starter_code,
+      }),
     });
 
     await user.click(screen.getByRole("button", { name: "分析结构" }));
@@ -899,12 +926,80 @@ describe("App", () => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        lesson_id: "001-getting-started",
         source: `def gc_content(seq):
     gc = seq.count("G") + seq.count("C")
     return gc / len(seq)
 `,
       }),
     });
+  });
+
+  it("loads and shows run history for the current editor file", async () => {
+    mockBackend({
+      runHistoryItems: [
+        {
+          id: 1,
+          lesson_id: "001-getting-started",
+          status: "ok",
+          source: "print('saved')",
+          stdout: "saved\n",
+          stderr: "",
+          error_type: null,
+          error_message: null,
+          created_at: "2026-07-09 08:00:00",
+        },
+      ],
+    });
+
+    render(<App />);
+
+    const historyRegion = await screen.findByRole("region", { name: "最近运行" });
+    expect(within(historyRegion).getByText("最近运行")).toBeInTheDocument();
+    expect(within(historyRegion).getByText("saved")).toBeInTheDocument();
+  });
+
+  it("refreshes run history after running code", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({
+      runHistoryItems: [],
+    });
+
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "运行" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "http://127.0.0.1:8765/api/python/run-history?lesson_id=001-getting-started&limit=5",
+      );
+    });
+  });
+
+  it("loads a run history source into the editor without running it", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      runHistoryItems: [
+        {
+          id: 2,
+          lesson_id: "001-getting-started",
+          status: "error",
+          source: "print('from history')",
+          stdout: "",
+          stderr: "",
+          error_type: "RuntimeError",
+          error_message: "bad",
+          created_at: "2026-07-09 08:01:00",
+        },
+      ],
+    });
+
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /载回.*bad/ }));
+
+    expect(screen.getByDisplayValue("print('from history')")).toBeInTheDocument();
+    expect(screen.getByText("等待运行。")).toBeInTheDocument();
   });
 
   it("shows backend run errors and empty-source results in the output panel", async () => {

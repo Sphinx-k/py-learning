@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   fetchCourseCatalog,
   fetchLearningProgress,
   fetchLessonDetail,
+  fetchRunHistory,
   runPythonCode,
   updateLessonProgress,
 } from "../../shared/api/client";
@@ -12,6 +13,7 @@ import type {
   LearningProgressStatus,
   LessonDetailResponse,
   PythonRunResponse,
+  RunHistoryItem,
   SourceSpan,
 } from "../../shared/api/types";
 import { FlowPanel } from "../visualization/FlowPanel";
@@ -20,13 +22,14 @@ import { SyntaxStructurePanel } from "../visualization/SyntaxStructurePanel";
 import "./Workbench.css";
 
 type RunState = "idle" | "running" | "done" | "error";
-type EditorSourceKind = "initial" | "example" | "task";
+type EditorSourceKind = "initial" | "example" | "task" | "history";
 type LensView = "syntax" | "scope" | "flow";
 
 const editorSourceKindLabels: Record<EditorSourceKind, string> = {
   initial: "初始代码",
   example: "示例",
   task: "练习",
+  history: "历史",
 };
 
 interface LocalLessonPage {
@@ -131,6 +134,35 @@ function formatRunOutput(result: PythonRunResponse) {
   return parts.join("\n").trimEnd() || "运行完成，没有输出。";
 }
 
+function formatRunHistoryStatus(status: RunHistoryItem["status"]) {
+  if (status === "ok") {
+    return "成功";
+  }
+
+  if (status === "timeout") {
+    return "超时";
+  }
+
+  if (status === "empty") {
+    return "空代码";
+  }
+
+  return "报错";
+}
+
+function summarizeRunHistoryItem(item: RunHistoryItem) {
+  const text = item.error_message || item.stdout || item.stderr || item.source || "没有输出";
+  const firstLine = text.split("\n").find((line) => line.trim().length > 0)?.trim() ?? "没有输出";
+
+  return firstLine.length > 72 ? `${firstLine.slice(0, 69)}...` : firstLine;
+}
+
+function formatRunHistoryTime(createdAt: string) {
+  const timePart = createdAt.includes(" ") ? createdAt.split(" ")[1] : createdAt.split("T")[1];
+
+  return timePart?.slice(0, 5) || createdAt;
+}
+
 function renderMarkdown(markdown: string) {
   const blocks: ReactNode[] = [];
   const lines = markdown.split("\n");
@@ -231,6 +263,9 @@ export function Workbench() {
   const [activeLens, setActiveLens] = useState<LensView>("syntax");
   const [runState, setRunState] = useState<RunState>("idle");
   const [output, setOutput] = useState("等待运行。");
+  const [runHistory, setRunHistory] = useState<RunHistoryItem[]>([]);
+  const [runHistoryLoading, setRunHistoryLoading] = useState(false);
+  const [runHistoryError, setRunHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -288,6 +323,24 @@ export function Workbench() {
       ignore = true;
     };
   }, []);
+
+  const loadRunHistory = useCallback(async (fileId: string) => {
+    setRunHistoryLoading(true);
+    setRunHistoryError(null);
+
+    try {
+      const response = await fetchRunHistory(fileId, 5);
+      setRunHistory(response.items);
+    } catch (error) {
+      setRunHistoryError(error instanceof Error ? error.message : "运行历史暂时无法读取。");
+    } finally {
+      setRunHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRunHistory(editorFileId);
+  }, [editorFileId, loadRunHistory]);
 
   const activeTrack = courseTracks.find((track) => track.id === activeTrackId) ?? courseTracks[0];
   const drawerLesson = activeTrack.lessons.find((lesson) => lesson.id === drawerLessonId) ?? null;
@@ -494,9 +547,10 @@ export function Workbench() {
     setOutput("正在运行。");
 
     try {
-      const result = await runPythonCode({ source });
+      const result = await runPythonCode({ lesson_id: editorFileId, source });
       setRunState(result.status === "ok" ? "done" : "error");
       setOutput(formatRunOutput(result));
+      await loadRunHistory(editorFileId);
     } catch (error) {
       setRunState("error");
       setOutput(error instanceof Error ? error.message : "Python 运行请求失败。");
@@ -511,6 +565,15 @@ export function Workbench() {
     setSource(nextSource);
     setEditorFileId(nextFileId);
     setEditorSourceKind(nextSourceKind);
+    clearLensSelection();
+    setRunState("idle");
+    setOutput("等待运行。");
+  }
+
+  function restoreRunHistoryItem(item: RunHistoryItem) {
+    setSource(item.source);
+    setEditorFileId(item.lesson_id ?? editorFileId);
+    setEditorSourceKind("history");
     clearLensSelection();
     setRunState("idle");
     setOutput("等待运行。");
@@ -808,12 +871,52 @@ export function Workbench() {
           </div>
         </div>
 
-        <div className="output-panel" aria-live="polite">
-          <div className="output-header">
-            <span>运行输出</span>
-            <span className="output-state">{outputStateLabel}</span>
+        <div className="run-console">
+          <div className="output-panel" aria-live="polite">
+            <div className="output-header">
+              <span>运行输出</span>
+              <span className="output-state">{outputStateLabel}</span>
+            </div>
+            <pre>{output}</pre>
           </div>
-          <pre>{output}</pre>
+
+          <section className="run-history" aria-label="最近运行">
+            <div className="run-history-header">
+              <h3>最近运行</h3>
+              {runHistoryLoading ? <span>读取中</span> : null}
+            </div>
+
+            {runHistoryError ? <p className="run-history-message">{runHistoryError}</p> : null}
+            {!runHistoryError && runHistory.length === 0 ? (
+              <p className="run-history-message">还没有运行记录。</p>
+            ) : null}
+
+            {runHistory.length > 0 ? (
+              <div className="run-history-list">
+                {runHistory.map((item) => {
+                  const summary = summarizeRunHistoryItem(item);
+
+                  return (
+                    <button
+                      className="run-history-item"
+                      key={item.id}
+                      type="button"
+                      aria-label={`载回 ${summary}`}
+                      onClick={() => restoreRunHistoryItem(item)}
+                    >
+                      <span className={`run-history-status ${item.status}`}>
+                        {formatRunHistoryStatus(item.status)}
+                      </span>
+                      <span className="run-history-summary">{summary}</span>
+                      <span className="run-history-time">
+                        {formatRunHistoryTime(item.created_at)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
         </div>
       </section>
 
