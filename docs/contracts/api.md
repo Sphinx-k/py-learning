@@ -442,3 +442,58 @@ Response：
 - `timeout`：运行超过 `timeout_seconds`。
 
 运行失败仍返回 `200 OK`，因为 backend 成功完成了运行请求并返回了可展示的运行结果。HTTP 非 `2xx` 表示请求格式、服务可用性或 contract 层错误。
+## Learning Progress
+
+学习进度接口使用本地 SQLite 保存个人章节状态。课程内容仍来自 `content/`，学习进度是用户数据，不写回课程 JSON。
+
+状态值：
+
+- `not_started`：尚未开始。
+- `in_progress`：正在学习。
+- `completed`：已完成。
+
+### List Progress
+
+`GET /api/progress`
+
+Response：
+
+```json
+{
+  "items": [
+    {
+      "course_id": "python-basics",
+      "lesson_id": "001-getting-started",
+      "status": "completed",
+      "updated_at": "2026-07-08 09:30:00"
+    }
+  ]
+}
+```
+
+没有保存进度的章节不会出现在 `items` 中。Frontend 可以把缺失记录视为 `not_started`。
+
+### Update Lesson Progress
+
+`PUT /api/progress/{course_id}/{lesson_id}`
+
+Request：
+
+```json
+{
+  "status": "in_progress"
+}
+```
+
+Response：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "status": "in_progress",
+  "updated_at": "2026-07-08 09:30:00"
+}
+```
+
+未知课程或章节返回 `404`。非法 `status` 返回 FastAPI validation error，通常为 `422`。

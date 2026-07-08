@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.courses import router as courses_router
+from app.api.progress import router as progress_router
 from app.api.python_run import router as python_run_router
 from app.api.visualizations import router as visualizations_router
 
@@ -13,10 +14,11 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:5173",
     ],
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["content-type"],
 )
 app.include_router(courses_router)
+app.include_router(progress_router)
 app.include_router(python_run_router)
 app.include_router(visualizations_router)
 

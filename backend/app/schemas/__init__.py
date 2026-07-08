@@ -10,10 +10,17 @@ from app.schemas.visualization import (
     SyntaxTreeRequest,
     SyntaxTreeResponse,
 )
+from app.schemas.progress import (
+    LearningProgressItem,
+    LearningProgressResponse,
+    UpdateLearningProgressRequest,
+)
 
 __all__ = [
     "ExecutionFlowResponse",
     "ExecutionFlowStep",
+    "LearningProgressItem",
+    "LearningProgressResponse",
     "ParseError",
     "SourceSpan",
     "ScopeBlock",
@@ -22,4 +29,5 @@ __all__ = [
     "SyntaxNode",
     "SyntaxTreeRequest",
     "SyntaxTreeResponse",
+    "UpdateLearningProgressRequest",
 ]
