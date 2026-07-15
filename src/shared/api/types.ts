@@ -222,3 +222,17 @@ export interface ExerciseCheckHistoryItem {
 export interface ExerciseCheckHistoryResponse {
   items: ExerciseCheckHistoryItem[];
 }
+
+export interface LessonExerciseTaskStatus {
+  task_id: string;
+  passed: boolean;
+}
+
+export interface LessonExerciseStatusResponse {
+  course_id: string;
+  lesson_id: string;
+  passed_tasks: number;
+  total_tasks: number;
+  all_tasks_passed: boolean;
+  tasks: LessonExerciseTaskStatus[];
+}

@@ -7,6 +7,7 @@ import type {
   LearningProgressItem,
   LearningProgressResponse,
   LearningProgressStatus,
+  LessonExerciseStatusResponse,
   LessonDetailResponse,
   PythonRunRequest,
   PythonRunResponse,
@@ -191,4 +192,23 @@ export async function fetchExerciseCheckHistory(
   }
 
   return response.json() as Promise<ExerciseCheckHistoryResponse>;
+}
+
+export async function fetchLessonExerciseStatus(
+  courseId: string,
+  lessonId: string,
+): Promise<LessonExerciseStatusResponse> {
+  const params = new URLSearchParams({
+    course_id: courseId,
+    lesson_id: lessonId,
+  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/exercises/lesson-status?${params.toString()}`,
+  );
+
+  if (!response.ok) {
+    throw new Error(`练习进度请求失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<LessonExerciseStatusResponse>;
 }

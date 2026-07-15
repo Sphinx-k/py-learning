@@ -519,6 +519,32 @@ Response：
 
 未知课程、章节或任务返回 `404`。
 
+## Lesson Exercise Status
+
+`GET /api/exercises/lesson-status?course_id=python-basics&lesson_id=001-getting-started`
+
+返回当前章节中每个练习是否至少通过过一次：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "passed_tasks": 1,
+  "total_tasks": 2,
+  "all_tasks_passed": false,
+  "tasks": [
+    { "task_id": "change-greeting", "passed": true },
+    { "task_id": "run-note", "passed": false }
+  ]
+}
+```
+
+- task 历史上至少出现一次成功记录即为已通过，后续失败不回退。
+- 只统计当前 lesson detail 中存在的 task id。
+- `total_tasks` 为 `0` 时，`all_tasks_passed` 为 `false`。
+- 全部任务通过后的章节自动完成由 `POST /api/exercises/check` 的 backend 写入流程负责；本接口只读。
+- 未知课程或章节返回 `404`。
+
 ## Python Run
 
 `POST /api/python/run`

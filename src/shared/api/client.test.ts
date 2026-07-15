@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkExercise,
+  fetchLessonExerciseStatus,
   fetchLearningProgress,
   fetchRunHistory,
   runPythonCode,
@@ -146,5 +147,32 @@ describe("exercise check API client", () => {
       }),
     });
     expect(result.passed).toBe(true);
+  });
+
+  it("fetches aggregated exercise status for a lesson", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(
+      jsonResponse({
+        course_id: "python-basics",
+        lesson_id: "001-getting-started",
+        passed_tasks: 1,
+        total_tasks: 2,
+        all_tasks_passed: false,
+        tasks: [
+          { task_id: "change-greeting", passed: true },
+          { task_id: "run-note", passed: false },
+        ],
+      }),
+    );
+
+    const result = await fetchLessonExerciseStatus(
+      "python-basics",
+      "001-getting-started",
+    );
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/exercises/lesson-status?course_id=python-basics&lesson_id=001-getting-started",
+    );
+    expect(result.passed_tasks).toBe(1);
+    expect(result.tasks[0]).toEqual({ task_id: "change-greeting", passed: true });
   });
 });
