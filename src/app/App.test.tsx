@@ -297,6 +297,15 @@ interface MockBackendOptions {
   progressItems?: MockProgressItem[];
   runHistoryItems?: MockRunHistoryItem[];
   exerciseCheckResponse?: MockExerciseCheckResponse;
+  lessonExerciseStatus?: {
+    course_id: string;
+    lesson_id: string;
+    passed_tasks: number;
+    total_tasks: number;
+    all_tasks_passed: boolean;
+    tasks: Array<{ task_id: string; passed: boolean }>;
+  };
+  lessonExerciseStatusError?: boolean;
 }
 
 function mockBackend(
@@ -325,6 +334,14 @@ function mockBackend(
   };
   let progressItems = options.progressItems ?? [];
   const runHistoryItems = options.runHistoryItems ?? [];
+  let lessonExerciseStatus = options.lessonExerciseStatus ?? {
+    course_id: "bioinformatics-basics",
+    lesson_id: "001-fasta-intro",
+    passed_tasks: 0,
+    total_tasks: 1,
+    all_tasks_passed: false,
+    tasks: [{ task_id: "count-motif", passed: false }],
+  };
 
   return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = input.toString();
@@ -376,14 +393,28 @@ function mockBackend(
       return jsonResponse({ items });
     }
 
+    if (url.includes("/api/exercises/lesson-status")) {
+      if (options.lessonExerciseStatusError) {
+        return jsonResponse({ detail: "Unavailable" }, 503);
+      }
+      return jsonResponse(lessonExerciseStatus);
+    }
+
     if (url.endsWith("/api/exercises/check")) {
-      return jsonResponse(
-        options.exerciseCheckResponse ?? {
-          passed: true,
-          summary: "练习检查通过。",
-          results: [],
-        },
-      );
+      const checkResponse = options.exerciseCheckResponse ?? {
+        passed: true,
+        summary: "练习检查通过。",
+        results: [],
+      };
+      if (checkResponse.passed) {
+        lessonExerciseStatus = {
+          ...lessonExerciseStatus,
+          passed_tasks: lessonExerciseStatus.total_tasks,
+          all_tasks_passed: lessonExerciseStatus.total_tasks > 0,
+          tasks: lessonExerciseStatus.tasks.map((task) => ({ ...task, passed: true })),
+        };
+      }
+      return jsonResponse(checkResponse);
     }
 
     if (url.endsWith("/api/visualizations/syntax-structure")) {
@@ -722,6 +753,53 @@ describe("App", () => {
 
     expect(screen.getByRole("button", { name: /FASTA 序列入门/i })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "章节教程详情" })).not.toBeInTheDocument();
+  });
+
+  it("shows lesson exercise progress and per-task status", async () => {
+    const user = userEvent.setup();
+    mockBackend();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+
+    const detail = await screen.findByRole("region", { name: "章节教程详情" });
+    expect(within(detail).getByLabelText("练习进度")).toHaveTextContent("0 / 1");
+    expect(within(detail).getByText("未通过")).toBeInTheDocument();
+  });
+
+  it("refreshes lesson exercise progress after a successful check", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    expect(await screen.findByText("已通过")).toBeInTheDocument();
+    expect(screen.getByLabelText("练习进度")).toHaveTextContent("1 / 1");
+    expect(
+      fetchSpy.mock.calls.filter(([url]) => url.toString().includes("/lesson-status")),
+    ).toHaveLength(2);
+  });
+
+  it("keeps lesson content usable when exercise status fails", async () => {
+    const user = userEvent.setup();
+    mockBackend({ lessonExerciseStatusError: true });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+
+    expect(await screen.findByText("练习进度暂时无法读取。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "载入示例" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "载入练习" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "标记完成" })).toBeEnabled();
   });
 
   it("shows saved learning progress in the course drawer", async () => {

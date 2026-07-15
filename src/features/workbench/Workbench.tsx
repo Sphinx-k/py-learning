@@ -5,6 +5,7 @@ import {
   fetchExerciseCheckHistory,
   fetchLearningProgress,
   fetchLessonDetail,
+  fetchLessonExerciseStatus,
   fetchRunHistory,
   runPythonCode,
   updateLessonProgress,
@@ -16,6 +17,7 @@ import type {
   LearningProgressItem,
   LearningProgressStatus,
   LessonDetailResponse,
+  LessonExerciseStatusResponse,
   PythonRunResponse,
   RunHistoryItem,
   SourceSpan,
@@ -293,6 +295,11 @@ export function Workbench() {
   const [lessonDetails, setLessonDetails] = useState<Record<string, LessonDetailResponse>>({});
   const [loadingLessonKey, setLoadingLessonKey] = useState<string | null>(null);
   const [lessonError, setLessonError] = useState<string | null>(null);
+  const [lessonExerciseStatuses, setLessonExerciseStatuses] = useState<
+    Record<string, LessonExerciseStatusResponse>
+  >({});
+  const [loadingLessonExerciseKey, setLoadingLessonExerciseKey] = useState<string | null>(null);
+  const [lessonExerciseErrors, setLessonExerciseErrors] = useState<Record<string, string>>({});
   const [learningProgress, setLearningProgress] = useState<Record<string, LearningProgressItem>>({});
   const [progressLoaded, setProgressLoaded] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
@@ -414,6 +421,15 @@ export function Workbench() {
     drawerLesson === null
       ? null
       : lessonDetails[lessonDetailKey(activeTrack.id, drawerLesson.id)] ?? null;
+  const selectedLessonExerciseKey = drawerLesson
+    ? lessonDetailKey(activeTrack.id, drawerLesson.id)
+    : null;
+  const selectedLessonExerciseStatus = selectedLessonExerciseKey
+    ? lessonExerciseStatuses[selectedLessonExerciseKey] ?? null
+    : null;
+  const selectedTaskStatus = new Map(
+    selectedLessonExerciseStatus?.tasks.map((task) => [task.task_id, task.passed]) ?? [],
+  );
   const lineNumbers = useMemo(
     () =>
       source
@@ -550,6 +566,30 @@ export function Workbench() {
     return "in_progress";
   }
 
+  const loadLessonExerciseStatus = useCallback(async (courseId: string, lessonId: string) => {
+    const key = lessonDetailKey(courseId, lessonId);
+    setLoadingLessonExerciseKey(key);
+    setLessonExerciseErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+
+    try {
+      const response = await fetchLessonExerciseStatus(courseId, lessonId);
+      setLessonExerciseStatuses((current) => ({ ...current, [key]: response }));
+      return response;
+    } catch (error) {
+      setLessonExerciseErrors((current) => ({
+        ...current,
+        [key]: error instanceof Error ? error.message : "练习进度暂时无法读取。",
+      }));
+      return null;
+    } finally {
+      setLoadingLessonExerciseKey((current) => (current === key ? null : current));
+    }
+  }, []);
+
   async function saveLessonProgress(
     courseId: string,
     lessonId: string,
@@ -603,6 +643,7 @@ export function Workbench() {
   async function openLessonDetail(lessonId: string) {
     setDrawerLessonId(lessonId);
     setLessonError(null);
+    void loadLessonExerciseStatus(activeTrack.id, lessonId);
 
     const key = lessonDetailKey(activeTrack.id, lessonId);
     const shouldMarkInProgress =
@@ -659,7 +700,10 @@ export function Workbench() {
       });
       setExerciseCheckResult(result);
       setExerciseCheckState(result.passed ? "passed" : "failed");
-      await loadExerciseCheckHistory();
+      await Promise.all([
+        loadExerciseCheckHistory(),
+        loadLessonExerciseStatus(activeTaskContext.courseId, activeTaskContext.lessonId),
+      ]);
     } catch (error) {
       setExerciseCheckResult(null);
       setExerciseCheckState("error");
@@ -790,6 +834,34 @@ export function Workbench() {
 
               {progressError ? <p className="progress-error">{progressError}</p> : null}
 
+              {selectedLessonExerciseKey &&
+              loadingLessonExerciseKey === selectedLessonExerciseKey ? (
+                <p className="lesson-exercise-loading">正在读取练习进度。</p>
+              ) : selectedLessonExerciseKey && lessonExerciseErrors[selectedLessonExerciseKey] ? (
+                <p className="progress-error">练习进度暂时无法读取。</p>
+              ) : selectedLessonExerciseStatus ? (
+                <div className="lesson-exercise-progress" aria-label="练习进度">
+                  <span>练习进度</span>
+                  <strong>
+                    {selectedLessonExerciseStatus.passed_tasks} /{" "}
+                    {selectedLessonExerciseStatus.total_tasks}
+                  </strong>
+                  <span className="lesson-exercise-progress-track" aria-hidden="true">
+                    <span
+                      style={{
+                        width: `${
+                          selectedLessonExerciseStatus.total_tasks === 0
+                            ? 0
+                            : (selectedLessonExerciseStatus.passed_tasks /
+                                selectedLessonExerciseStatus.total_tasks) *
+                              100
+                        }%`,
+                      }}
+                    />
+                  </span>
+                </div>
+              ) : null}
+
               <div className="lesson-detail-card">
                 <strong>教程内容</strong>
                 {loadingLessonKey === lessonDetailKey(activeTrack.id, drawerLesson.id) ? (
@@ -822,7 +894,14 @@ export function Workbench() {
               {selectedLessonDetail?.tasks.map((task) => (
                 <div className="lesson-detail-card" key={task.id}>
                   <div className="lesson-card-heading">
-                    <strong>{task.title}</strong>
+                    <div className="lesson-task-heading">
+                      <strong>{task.title}</strong>
+                      <span
+                        className={`lesson-task-status${selectedTaskStatus.get(task.id) ? " passed" : ""}`}
+                      >
+                        {selectedTaskStatus.get(task.id) ? "已通过" : "未通过"}
+                      </span>
+                    </div>
                     <button
                       className="lesson-load-button"
                       type="button"

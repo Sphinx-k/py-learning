@@ -396,6 +396,63 @@
   font-weight: 650;
 }
 
+.lesson-exercise-loading {
+  margin: -4px 0 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.lesson-exercise-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.lesson-exercise-progress strong {
+  color: var(--color-charcoal);
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-exercise-progress-track {
+  grid-column: 1 / -1;
+  height: 3px;
+  overflow: hidden;
+  background: var(--color-border-soft);
+  border-radius: var(--radius-sm);
+}
+
+.lesson-exercise-progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--color-coral);
+  transition: width 160ms ease;
+}
+
+.lesson-task-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.lesson-task-status {
+  padding: 2px 6px;
+  color: var(--color-muted);
+  background: var(--color-paper-inset);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.lesson-task-status.passed {
+  color: var(--color-coral-strong);
+  border-color: color-mix(in srgb, var(--color-coral) 42%, var(--color-border-soft));
+}
+
 .progress-error {
   margin: -4px 0 2px;
   color: var(--color-coral);
