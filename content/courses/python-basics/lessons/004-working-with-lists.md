@@ -1,83 +1,47 @@
-# 操作列表
+# 遍历、切片、元组和格式
 
-有列表之后，你通常要**遍历**它——对每个元素做同样的事。
+## 列表开始移动
 
-## for 循环
-
-```python
-magicians = ["alice", "david", "carolina"]
-for magician in magicians:
-    print(f"{magician.title()}, that was a great trick!")
-    print(f"I can't wait to see your next trick, {magician.title()}.\n")
-
-print("Thank you, everyone. That was a great show!")
-```
-
-循环里**缩进的代码**每轮都会执行一次；循环结束后**最外层**的代码只运行一次。
-
-## 别忘了冒号
+列表不只是存放值。更常见的是：你拿出其中每一项，对它做同一件事。
 
 ```python
-for magician in magicians  # ← 少了冒号！SyntaxError
-    print(magician)
+samples = ["S1", "S2", "S3", "S4"]
+for sample in samples[:3]:
+    print(f"checking {sample}")
 ```
 
-## 缩进很关键
+`for` 让重复动作变得清晰，切片 `samples[:3]` 让你只处理其中一段。
+
+## range 生成一串数字
 
 ```python
-# 不缩进 → IndentationError
-for magician in magicians:
-print(magician)
-
-# 多余缩进 → IndentationError
-  print("hello")
+squares = [value ** 2 for value in range(1, 6)]
+print(squares)
 ```
 
-## 数值列表
+`range(1, 6)` 生成 1 到 5。右边界不包含在内，这是 Python 里很常见的边界习惯。
 
-```python
-for value in range(1, 5):
-    print(value)   # 1, 2, 3, 4（不包含 5）
+## 切片和复制
 
-numbers = list(range(1, 6))  # [1, 2, 3, 4, 5]
-even_numbers = list(range(2, 11, 2))  # [2, 4, 6, 8, 10]
-```
+切片返回一个新列表。`items[:3]` 取前三项，`items[:]` 可以复制整个列表。
 
-## 列表统计
+这在数据处理中很有用：你可以拿一段数据试验，而不急着改变原始列表。
 
-```python
-digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
-min(digits)  # 0
-max(digits)  # 9
-sum(digits)  # 45
-```
+## 元组是一组稳定的值
 
-## 切片
+元组用圆括号表示，例如 `(x, y)`。它和列表很像，但不能直接修改其中元素。
 
-```python
-players = ["charles", "martina", "michael", "florence", "eli"]
-print(players[0:3])  # ['charles', 'martina', 'michael']
-print(players[:2])   # 从头到索引 2（不含）
-print(players[2:])   # 从索引 2 到末尾
-print(players[-3:])  # 最后三个
-```
+当你返回“首尾两个值”或“坐标”这类稳定组合时，元组会比列表更清楚。
 
-## 复制列表
+## 在 lens 里观察
 
-```python
-copy = players[:]  # 真正的复制，两个独立
-```
+重点看：
 
-直接写 `copy = players` 不会复制，只是两个标签指向同一个列表。
+- `For`：循环结构。
+- `comprehension`：列表推导式中的循环部分。
+- `Slice`：切片范围。
+- `Tuple`：稳定组合。
 
-## 元组
+## 小练习
 
-**元组**是不可变的列表，用圆括号：
-
-```python
-dimensions = (200, 50)
-print(dimensions[0])  # 200
-# dimensions[0] = 250  → TypeError
-```
-
-虽然不能修改元素，但可以给整个元组变量重新赋值。
+你会生成平方列表，并从列表里取前三项。它们很适合用来练习循环和切片的边界感。

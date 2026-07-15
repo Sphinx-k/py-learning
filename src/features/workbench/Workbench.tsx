@@ -186,6 +186,7 @@ function renderMarkdown(markdown: string) {
   const blocks: ReactNode[] = [];
   const lines = markdown.split("\n");
   let paragraph: string[] = [];
+  let listItems: string[] = [];
   let code: string[] = [];
   let inCode = false;
   let blockIndex = 0;
@@ -197,6 +198,21 @@ function renderMarkdown(markdown: string) {
 
     blocks.push(<p key={`p-${blockIndex++}`}>{paragraph.join(" ")}</p>);
     paragraph = [];
+  }
+
+  function flushList() {
+    if (listItems.length === 0) {
+      return;
+    }
+
+    blocks.push(
+      <ul key={`list-${blockIndex++}`}>
+        {listItems.map((item, itemIndex) => (
+          <li key={itemIndex}>{item}</li>
+        ))}
+      </ul>,
+    );
+    listItems = [];
   }
 
   function flushCode() {
@@ -215,6 +231,7 @@ function renderMarkdown(markdown: string) {
         inCode = false;
       } else {
         flushParagraph();
+        flushList();
         inCode = true;
       }
       continue;
@@ -228,25 +245,36 @@ function renderMarkdown(markdown: string) {
     const trimmed = line.trim();
     if (trimmed.length === 0) {
       flushParagraph();
+      flushList();
       continue;
     }
 
     if (trimmed.startsWith("# ")) {
       flushParagraph();
+      flushList();
       blocks.push(<h3 key={`h-${blockIndex++}`}>{trimmed.replace(/^#\s+/, "")}</h3>);
       continue;
     }
 
     if (trimmed.startsWith("## ")) {
       flushParagraph();
+      flushList();
       blocks.push(<h4 key={`h-${blockIndex++}`}>{trimmed.replace(/^##\s+/, "")}</h4>);
       continue;
     }
 
+    if (trimmed.startsWith("- ")) {
+      flushParagraph();
+      listItems.push(trimmed.slice(2));
+      continue;
+    }
+
+    flushList();
     paragraph.push(trimmed);
   }
 
   flushParagraph();
+  flushList();
   if (inCode) {
     flushCode();
   }

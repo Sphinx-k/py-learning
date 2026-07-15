@@ -1,79 +1,50 @@
-# 变量和简单的数据类型
+# 变量、字符串和数字
 
-在上一课中，你运行了一个只有两行的函数。现在退一步：Python 程序的基本建筑材料是**变量**和**数据类型**。理解这些之后，写函数会自然得多。
+## 变量是名字
 
-## 变量是标签
+变量不是一个神秘盒子。更好的想法是：变量是贴在某个值上的名字。
 
-```python
-message = "Hello Python world!"
-print(message)
-```
+当你写下 `sample_name = "leaf"`，你是在告诉 Python：接下来可以用 `sample_name` 这个名字指向 `"leaf"` 这个字符串。
 
-变量 `message` 是一个标签，它指向一段文本 `"Hello Python world!"`。可以随时给变量换个新标签：
+## 字符串需要被整理
 
-```python
-message = "Hello Python world!"
-print(message)
-message = "Hello Python Crash Course reader!"
-print(message)
-```
-
-Python 始终输出变量当前指向的值。第二个 `print` 输出的是 `Hello Python Crash Course reader!`。
-
-### 变量命名规则
-
-- 只能包含字母、数字和下划线，不能以数字开头。
-- 不能包含空格，用下划线分隔单词：`greeting_message`。
-- 不要用 `print`、`def` 等 Python 关键字作为变量名。
-- 选简短又有描述性的名称：`name` 比 `n` 好，`student_name` 比 `s_n` 好。
-
-### 试试看
-
-故意把 `print(message)` 写成 `print(mesage)`，运行它。你会看到 `NameError`——Python 告诉你这个名字它不认识。这是你的第一个 traceback。养成读 traceback 的习惯很重要：它会告诉你哪一行出错了、为什么。
-
-## 字符串
-
-**字符串**就是一串字符。在 Python 里，用单引号或双引号括起来的内容就是字符串。
+真实数据很少天然干净。名字里可能有空格，大小写可能不统一，编号可能需要补零。
 
 ```python
-name = "ada lovelace"
-print(name.title())    # Ada Lovelace
-print(name.upper())    # ADA LOVELACE
-print(name.lower())    # ada lovelace
+raw_name = "  grace hopper\n"
+clean_name = raw_name.strip().title()
+print(clean_name)
 ```
 
-`.title()`、`.upper()`、`.lower()` 这些叫**方法**——可以理解为字符串这个对象自带的"操作"。
+这里的重点不是背方法名，而是理解链式处理：
 
-### f-string：在字符串里嵌入变量
+- `strip()` 去掉两端空白。
+- `title()` 调整单词首字母。
+- 返回的新字符串可以继续被保存或打印。
+
+## 数字也有表达方式
+
+数字除了参与计算，也经常出现在标签里。比如样本编号 `sample-007`，它既有文本，也有数字格式。
 
 ```python
-first_name = "ada"
-last_name = "lovelace"
-full_name = f"{first_name} {last_name}"
-print(f"Hello, {full_name.title()}!")
+sample_name = "sample"
+sample_number = 7
+label = f"{sample_name}-{sample_number:03d}"
+print(label)
 ```
 
-`f` 开头的字符串叫 f-string，大括号里的变量会被替换成它的值。
+`03d` 表示用三位整数显示，不足的地方补 `0`。
 
-## 数
+## 在 lens 里观察
 
-```python
-# 整数
-print(2 + 3)    # 5
-print(3 ** 2)   # 9（乘方）
+这节课重点看三类结构：
 
-# 浮点数（带小数点的数）
-print(0.1 + 0.2)  # 0.30000000000000004
+- `Assign`：名字和值的绑定。
+- `Call`：字符串方法或 `print()` 调用。
+- `JoinedStr`：f-string 生成的字符串结构。
 
-# 下划线让大数更好读
-universe_age = 14_000_000_000
-```
+如果你能在树里找到这些节点，变量就不再只是“看起来会变的东西”，而是代码结构的一部分。
 
-## 注释
+## 小练习
 
-```python
-# 用一个 # 开头，这一行剩下的部分就是注释
-name = "Python"  # 也可以写在代码后面
-```
-
-好的注释解释**为什么**这样写，而不是重复代码的意思。
+练习会让你生成样本编号、整理人名。它们都很短，但很接近以后处理实验记录时会反复用到的小动作。

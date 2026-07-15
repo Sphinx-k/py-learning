@@ -1,80 +1,42 @@
 # 函数
 
-你已经用过很多函数了——`print()`、`input()`、`len()`、`range()`。现在学习自己写函数。
+## 把动作收进一个名字
 
-## 定义函数
-
-```python
-def greet_user():
-    """显示简单的问候语。"""
-    print("Hello!")
-
-greet_user()
-```
-
-`def` 开头，然后是函数名、括号、冒号。缩进的部分是**函数体**。三引号字符串叫 **docstring**——描述函数做什么。
-
-## 传递参数
+函数是给一段动作命名。好的函数让代码读起来像一组清楚的步骤，而不是散落的语句。
 
 ```python
-def greet_user(username):
-    print(f"Hello, {username.title()}!")
-
-greet_user("jesse")  # Hello, Jesse!
+def format_name(first, last):
+    return f"{first} {last}".title()
 ```
 
-定义时括号里的叫**形参**，调用时传入的叫**实参**。
+这个函数接收两个参数，返回一个整理后的字符串。它不需要知道调用者是谁，只关心输入和输出。
 
-## 位置实参和关键字实参
+## 参数是入口，返回值是出口
+
+写函数时可以先问两个问题：
+
+- 这个函数需要哪些输入？
+- 它应该交回什么结果？
+
+如果这两个问题答不清，函数通常会变得含糊。
+
+## 默认值让常见情况更轻
 
 ```python
-# 位置实参：顺序很重要
-def describe_pet(animal_type, pet_name):
-    print(f"I have a {animal_type} named {pet_name}.")
-
-describe_pet("hamster", "harry")
-
-# 关键字实参：顺序不重要
-describe_pet(pet_name="harry", animal_type="hamster")
+def format_person(first, last, middle=""):
+    ...
 ```
 
-## 默认值
+默认值适合处理“多数时候不需要，但偶尔会有”的参数。它能让函数调用保持简洁。
 
-```python
-def describe_pet(pet_name, animal_type="dog"):
-    print(f"I have a {animal_type} named {pet_name}.")
-describe_pet("willie")  # 不传 animal_type，默认用 'dog'
-```
+## 小函数更容易测试
 
-有默认值的形参要放在**没有默认值的后面**。
+比如 `gc_percent(sequence)`，只根据序列返回一个数字。这样的函数很适合被自动检查，也很适合以后写正式测试。
 
-## 返回值
+## 在 lens 里观察
 
-```python
-def get_formatted_name(first_name, last_name):
-    full_name = f"{first_name} {last_name}"
-    return full_name.title()
+看 syntax lens 中的 `FunctionDef`、`arguments` 和 `Return`。再看 scope lens，确认参数名和函数内部变量分别出现在哪里。
 
-musician = get_formatted_name("jimi", "hendrix")
-print(musician)  # Jimi Hendrix
-```
+## 小练习
 
-## 传递任意数量的实参
-
-```python
-def make_pizza(*toppings):
-    print(toppings)
-
-make_pizza("pepperoni")            # ('pepperoni',)
-make_pizza("mushrooms", "cheese")  # ('mushrooms', 'cheese')
-星号让 Python 把剩余实参收进一个元组。
-任意数量的关键字实参
-python
-def build_profile(first, last, **user_info):
-    user_info["first_name"] = first
-    user_info["last_name"] = last
-    return user_info
-
-profile = build_profile("albert", "einstein",
-                         location="princeton", field="physics")
-```
+你会处理可选中间名，并计算 GC 百分比。保持函数短小，返回值明确。

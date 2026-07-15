@@ -1,69 +1,45 @@
-# if 语句
+# 条件判断
 
-`if` 让程序能**做判断**——条件为真时执行一段代码，否则跳过或执行另一段。
+## 让程序做决定
 
-```python
-cars = ["audi", "bmw", "subaru", "toyota"]
-
-for car in cars:
-    if car == "bmw":
-        print(car.upper())
-    else:
-        print(car.title())
-```
-
-## 条件测试
+条件判断让程序根据数据状态走不同路线。
 
 ```python
-# 相等
-car == "bmw"           # True
-# 不等
-car != "audi"          # False
-# 大于小于
-age >= 18
-# 多条件
-age_0 >= 18 and age_1 >= 18
-age_0 >= 18 or age_1 >= 18
-# 在列表中
-"bmw" in cars          # True
-"honda" not in cars    # True
-```
-
-## if-elif-else
-
-```python
-age = 12
-if age < 4:
-    price = 0
-elif age < 18:
-    price = 25
+quality = 31
+if quality >= 30:
+    print("pass")
 else:
-    price = 40
+    print("review")
 ```
 
-`elif` 是"否则如果"——前面的条件不满足时才检查它。你可以用任意多个 `elif`，最后的 `else` 可有可无。
+这里的重点不是 `if` 这个词，而是条件表达式：`quality >= 30` 会得到 `True` 或 `False`。
 
-## 用 if 处理列表
+## 条件测试要读起来像一句话
+
+好的条件通常很容易读：
+
+- `score >= 30`
+- `file_type in allowed`
+- `sequence not in rejected`
+
+如果条件读起来绕，先把变量名改清楚，代码会立刻温和很多。
+
+## 列表也可以参与判断
 
 ```python
-requested_toppings = ["mushrooms", "green peppers", "extra cheese"]
+allowed = ["fastq", "fasta"]
+file_type = "fasta"
 
-for topping in requested_toppings:
-    if topping == "green peppers":
-        print(f"Sorry, {topping} is out of stock.")
-    else:
-        print(f"Adding {topping}.")
+if file_type in allowed:
+    print("supported")
 ```
 
-检查列表是否为空：
+`in` 让你检查一个值是否在某组候选里。以后判断文件类型、碱基是否合法、样本是否已经处理过，都会用到它。
 
-```python
-requested_toppings = []
-if requested_toppings:
-    for topping in requested_toppings:
-        print(f"Adding {topping}.")
-else:
-    print("Are you sure you want a plain pizza?")
-```
+## 在 lens 里观察
 
-空列表在 `if` 中等于 `False`，非空等于 `True`。
+打开 execution flow lens，看 `if` 如何形成分支。静态 lens 不会判断某次运行实际走了哪条路，但它会告诉你：代码里存在怎样的可能路线。
+
+## 小练习
+
+你会按分数分类，并筛选足够长的序列。把判断写得直白，比把它写得聪明更重要。

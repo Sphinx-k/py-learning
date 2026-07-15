@@ -408,6 +408,19 @@
   gap: 8px;
 }
 
+.lesson-markdown ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.lesson-markdown li {
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 .lesson-markdown h3,
 .lesson-markdown h4 {
   margin: 0;

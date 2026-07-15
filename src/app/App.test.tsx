@@ -45,7 +45,7 @@ const lessonDetailResponse = {
   id: "001-fasta-intro",
   title: "FASTA 序列入门",
   body_markdown:
-    "# FASTA 序列入门\n\n把 DNA 序列先当作普通字符串处理。\n\n```python\nsequence = \"ATGCGTAA\"\nprint(sequence)\n```",
+    "# FASTA 序列入门\n\n把 DNA 序列先当作普通字符串处理。\n\n要点：\n\n- 第一项\n- 第二项\n\n```python\nsequence = \"ATGCGTAA\"\nprint(sequence)\n```",
   examples: [
     {
       id: "gc-ratio",
@@ -701,6 +701,8 @@ describe("App", () => {
     expect(
       within(detail).getByRole("heading", { level: 3, name: "FASTA 序列入门" }),
     ).toBeInTheDocument();
+    expect(within(detail).getByRole("list")).toBeInTheDocument();
+    expect(within(detail).getAllByRole("listitem")).toHaveLength(2);
     expect(detail).toHaveTextContent('sequence = "ATGCGTAA"');
     expect(detail).toHaveTextContent("GC 比例");
     expect(detail).toHaveTextContent("统计 motif");

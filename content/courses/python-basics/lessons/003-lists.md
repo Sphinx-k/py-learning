@@ -1,40 +1,44 @@
-# 列表简介
+# 列表基础
 
-**列表**是 Python 里最常用的"容器"——它把一组值放在一起，用方括号 `[]` 表示。
+## 一组值放在一起
 
-```python
-bikes = ["trek", "cannondale", "redline", "specialized"]
-print(bikes)        # ['trek', 'cannondale', 'redline', 'specialized']
-print(bikes[0])     # trek
-print(bikes[0].title())  # Trek
-print(bikes[-1])    # specialized（倒数第一个）
-```
+当你有多个样本、多个基因名、多个文件名时，就需要列表。
 
-Python 的索引从 **0** 开始。访问最后一个元素用 `-1`。
-
-## 增删改
+列表的气质很直接：它保留顺序，可以通过索引访问，也可以被添加、删除和排序。
 
 ```python
-bikes = ["trek", "cannondale", "redline"]
-bikes[0] = "ducati"       # 修改
-bikes.append("honda")     # 追加到末尾
-bikes.insert(1, "yamaha") # 在位置 1 插入
-del bikes[2]               # 删除指定位置
-bikes.pop()                # 弹出最后一个，可以存起来
-bikes.remove("honda")      # 按值删除
+samples = ["S1", "S2", "S3"]
+print(samples[0])
+samples.append("S4")
+print(samples[-1])
 ```
 
-## 排序
+## 索引从 0 开始
+
+`samples[0]` 是第一个元素，`samples[-1]` 是最后一个元素。这个规则一开始有点反直觉，但它会贯穿 Python 里的序列操作。
+
+把索引当成“离开列表开头的距离”会更容易接受：第一个元素离开头距离为 0。
+
+## 排序时要留意是否改变原列表
 
 ```python
-cars = ["bmw", "audi", "toyota", "subaru"]
-cars.sort()                  # 永久排序（原地修改）
-cars.sort(reverse=True)       # 倒序
-sorted(cars)                  # 临时排序，返回新列表
-cars.reverse()                # 反转（不是排序）
-len(cars)                     # 列表长度
+genes = ["brca1", "tp53", "actb"]
+print(sorted(genes))
+print(genes)
 ```
 
-## 注意
+`sorted(genes)` 返回一个临时排序后的新列表，不改变 `genes` 原本的顺序。以后整理数据时，这个差别很重要。
 
-访问越界的索引会报 `IndexError`。试一下 `print(bikes[10])`，看看 traceback 告诉你什么。
+## 在 lens 里观察
+
+这一课可以观察：
+
+- `List`：列表字面量。
+- `Subscript`：通过索引读取元素。
+- `Call`：调用 `append()` 或 `sorted()`。
+
+列表操作看似是“数据变化”，但在语法树里都有明确的位置。
+
+## 小练习
+
+你会追加一个样本，并取出列表的首尾元素。先把列表操作写清楚，再追求更漂亮的写法。

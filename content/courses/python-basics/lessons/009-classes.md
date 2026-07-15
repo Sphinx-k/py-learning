@@ -1,56 +1,43 @@
 # 类
 
-**类**让你把数据和操作数据的方法打包在一起。类就像模板，**实例**是用模板造出来的具体对象。
+## 当数据和行为总是一起出现
 
-## 创建类
-
-```python
-class Dog:
-    """一次模拟小狗的简单尝试。"""
-
-    def __init__(self, name, age):
-        self.name = name
-        self.age = age
-
-    def sit(self):
-        print(f"{self.name} is now sitting.")
-
-    def roll_over(self):
-        print(f"{self.name} rolled over!")
-```
-
-`__init__()` 是初始化方法——每次用类创建实例时自动调用。`self` 指向当前实例本身。
-
-## 创建实例
+如果一组数据总是带着同一组动作出现，就可以考虑类。
 
 ```python
-my_dog = Dog("Willie", 6)
-print(f"My dog's name is {my_dog.name}.")
-my_dog.sit()
+class Sample:
+    def __init__(self, sample_id, organism):
+        self.sample_id = sample_id
+        self.organism = organism
+
+    def label(self):
+        return f"{self.sample_id} ({self.organism})"
 ```
 
-## 继承
+这里的 `Sample` 不是一个样本，而是“样本应该长什么样”的定义。
 
-子类从父类**继承**属性和方法：
+## __init__ 负责初始化
 
-```python
-class ElectricCar(Car):
-    def __init__(self, make, model, year, battery_size=40):
-        super().__init__(make, model, year)
-        self.battery_size = battery_size
+`__init__` 在创建实例时运行。它通常把传进来的值保存到 `self` 上。
 
-    def describe_battery(self):
-        print(f"This car has a {self.battery_size}-kWh battery.")
-```
+`self.sample_id` 的意思是：这个具体实例自己的 sample_id。
 
-`super().__init__()` 调用父类的 `__init__()`，然后子类再加上自己的属性。
+## 方法是对象自己的动作
 
-## 导入类
+`label()` 是一个方法。它可以读取实例属性，并返回一个更适合展示的文本。
 
-```python
-from car import Car, ElectricCar  # 导入指定类
-from car import *                  # 导入所有类（不推荐）
-import car                        # 导入整个模块
-```
+类的价值不在于语法更高级，而在于它能把相关的状态和行为放在一起。
 
-把类放在单独的文件里，然后导入，是组织大型项目的基础。
+## 在 lens 里观察
+
+syntax lens 会显示：
+
+- `ClassDef`：类定义。
+- `FunctionDef`：类里的方法。
+- `Attribute`：`self.sample_id` 这样的属性访问。
+
+scope lens 则能帮你分清类、方法参数和局部变量的边界。
+
+## 小练习
+
+你会创建一个样本类和一个运行计数器。它们都很小，但足够让你练习属性和方法的基本关系。

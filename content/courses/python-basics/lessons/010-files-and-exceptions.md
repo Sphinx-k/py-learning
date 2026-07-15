@@ -1,69 +1,39 @@
-# 文件和异常
+# 文件与异常
 
-## 读取整个文件
+## 程序开始接触外部世界
 
-```python
-from pathlib import Path
+文件让程序保存和读取数据。异常让程序在遇到问题时，不至于立刻变成一团难读的失败。
 
-path = Path("pi_digits.txt")
-contents = path.read_text()
-print(contents)
-```
+为了让练习在工作台里稳定运行，这一课先用多行字符串模拟文件内容。
 
-`Path` 帮你处理不同操作系统的路径差异。最好把文件路径中的 `\` 换成 `/`。
-
-## 逐行读取
+## 从文本行到结构化记录
 
 ```python
-path = Path("pi_digits.txt")
-contents = path.read_text()
-lines = contents.splitlines()
-for line in lines:
-    print(line)
+text = "S1,yeast\nS2,mouse"
+
+for line in text.splitlines():
+    sample_id, organism = line.split(",")
+    print(sample_id, organism)
 ```
 
-## 写入文件
+这就是很多数据解析的雏形：按行拆开，再按分隔符拆开，最后放进更清晰的数据结构。
+
+## 异常不是失败的终点
 
 ```python
-path = Path("programming.txt")
-path.write_text("I love programming!")
+def safe_int(value):
+    try:
+        return int(value)
+    except ValueError:
+        return None
 ```
 
-## 异常
+`try/except` 的意思不是掩盖错误，而是明确说明：这里可能失败，如果失败，我要用什么方式处理。
 
-异常让你的程序在出错时不会直接崩溃，而是优雅地处理：
+## 在 lens 里观察
 
-```python
-try:
-    print(5 / 0)
-except ZeroDivisionError:
-    print("You can't divide by zero!")
-```
+execution flow lens 会显示 `try`、`except` 和返回路径。注意比较两种输入：`"42"` 和 `"NA"`，它们走向不同的结果。
 
-### 完整结构
+## 小练习
 
-```python
-try:
-    answer = int(input("Give me a number to divide 10: "))
-except ValueError:
-    print("That's not a number.")
-else:
-    # 只有 try 没出错才执行
-    print(10 / answer)
-```
-
-## 存储数据 —— JSON
-
-```python
-import json
-from pathlib import Path
-
-numbers = [2, 3, 5, 7, 11]
-path = Path("numbers.json")
-path.write_text(json.dumps(numbers))
-
-# 读回来
-contents = path.read_text()
-numbers = json.loads(contents)
-print(numbers)  # [2, 3, 5, 7, 11]
-```
+你会解析样本行，并写一个安全整数转换函数。它们都是处理真实数据前很重要的小习惯。
