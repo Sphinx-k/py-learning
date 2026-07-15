@@ -70,6 +70,24 @@ def list_exercise_check_history(
     return ExerciseCheckHistoryResponse(items=[_row_to_item(row) for row in rows])
 
 
+def list_passed_exercise_task_ids(
+    db_path: Path,
+    course_id: str,
+    lesson_id: str,
+) -> set[str]:
+    with sqlite3.connect(db_path) as connection:
+        rows = connection.execute(
+            """
+            select distinct task_id
+            from exercise_check_history
+            where course_id = ? and lesson_id = ? and passed = 1
+            """,
+            (course_id, lesson_id),
+        ).fetchall()
+
+    return {str(row[0]) for row in rows}
+
+
 def _row_to_item(row: sqlite3.Row) -> ExerciseCheckHistoryItem:
     raw_results = json.loads(row["results_json"])
     return ExerciseCheckHistoryItem(

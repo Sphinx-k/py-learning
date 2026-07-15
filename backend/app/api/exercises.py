@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.exercise import ExerciseCheckRequest, ExerciseCheckResponse
 from app.schemas.exercise_check_history import ExerciseCheckHistoryResponse
+from app.schemas.lesson_exercise_status import LessonExerciseStatusResponse
 from app.services.content_repository import ContentNotFoundError, get_lesson_task
 from app.services.database import initialize_database
 from app.services.exercise_check_history_repository import (
@@ -12,6 +13,7 @@ from app.services.exercise_check_history_repository import (
     record_exercise_check,
 )
 from app.services.exercise_checker import check_exercise
+from app.services.lesson_exercise_status import get_lesson_exercise_status
 from app.services.progress_repository import list_progress, set_lesson_progress
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / ".local" / "learning.sqlite3"
@@ -67,6 +69,18 @@ def exercise_check_history(
         task_id=task_id,
         limit=limit,
     )
+
+
+@router.get("/lesson-status", response_model=LessonExerciseStatusResponse)
+def lesson_exercise_status(
+    course_id: str = Query(...),
+    lesson_id: str = Query(...),
+) -> LessonExerciseStatusResponse:
+    try:
+        initialize_database(DEFAULT_DB_PATH)
+        return get_lesson_exercise_status(DEFAULT_DB_PATH, course_id, lesson_id)
+    except ContentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 def _bump_progress_if_not_started(
