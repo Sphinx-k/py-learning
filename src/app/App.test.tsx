@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -80,6 +80,17 @@ function jsonResponse(body: unknown, status = 200) {
       headers: { "Content-Type": "application/json" },
     }),
   );
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve;
+    reject = promiseReject;
+  });
+
+  return { promise, resolve, reject };
 }
 
 function syntaxResponse() {
@@ -306,6 +317,7 @@ interface MockBackendOptions {
     tasks: Array<{ task_id: string; passed: boolean }>;
   };
   lessonExerciseStatusError?: boolean;
+  lessonExerciseStatusHandler?: (url: string) => Promise<Response>;
 }
 
 function mockBackend(
@@ -394,6 +406,9 @@ function mockBackend(
     }
 
     if (url.includes("/api/exercises/lesson-status")) {
+      if (options.lessonExerciseStatusHandler) {
+        return options.lessonExerciseStatusHandler(url);
+      }
       if (options.lessonExerciseStatusError) {
         return jsonResponse({ detail: "Unavailable" }, 503);
       }
@@ -787,6 +802,31 @@ describe("App", () => {
     ).toHaveLength(2);
   });
 
+  it("refreshes lesson exercise progress after a failed check", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({
+      exerciseCheckResponse: {
+        passed: false,
+        summary: "还有 1 项需要调整。",
+        results: [],
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    expect(await screen.findByText("还有 1 项需要调整。")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.filter(([url]) => url.toString().includes("/lesson-status")),
+      ).toHaveLength(2);
+    });
+  });
+
   it("keeps lesson content usable when exercise status fails", async () => {
     const user = userEvent.setup();
     mockBackend({ lessonExerciseStatusError: true });
@@ -797,9 +837,86 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
 
     expect(await screen.findByText("练习进度暂时无法读取。")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "载入示例" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "载入练习" })).toBeEnabled();
-    expect(await screen.findByRole("button", { name: "标记完成" })).toBeEnabled();
+    expect(screen.queryByText("未通过")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+    const feedback = await screen.findByRole("region", { name: "练习反馈" });
+    expect(feedback).toHaveTextContent("练习检查通过。");
+
+    await user.click(await screen.findByRole("button", { name: "标记完成" }));
+    expect(await screen.findByRole("button", { name: "继续复习" })).toBeEnabled();
+  });
+
+  it("keeps lesson status loading and results isolated across out-of-order requests", async () => {
+    const user = userEvent.setup();
+    const pythonStatus = createDeferred<Response>();
+    const firstBioStatus = createDeferred<Response>();
+    const latestBioStatus = createDeferred<Response>();
+    let bioRequestCount = 0;
+
+    mockBackend({
+      lessonExerciseStatusHandler: (url) => {
+        const courseId = new URL(url).searchParams.get("course_id");
+        if (courseId === "python-basics") {
+          return pythonStatus.promise;
+        }
+
+        bioRequestCount += 1;
+        return bioRequestCount === 1 ? firstBioStatus.promise : latestBioStatus.promise;
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    expect(await screen.findByText("正在读取练习进度。")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "返回章节列表" }));
+    await user.click(screen.getByRole("tab", { name: "Python 基础" }));
+    await user.click(screen.getByRole("button", { name: /第一段 Python 代码/i }));
+    expect(await screen.findByText("正在读取练习进度。")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "返回章节列表" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    expect(await screen.findByText("正在读取练习进度。")).toBeInTheDocument();
+
+    await act(async () => {
+      pythonStatus.resolve(await jsonResponse({ detail: "Unavailable" }, 503));
+      await pythonStatus.promise;
+    });
+    await waitFor(() => {
+      expect(screen.getByText("正在读取练习进度。")).toBeInTheDocument();
+      expect(screen.queryByText("练习进度暂时无法读取。")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      latestBioStatus.resolve(
+        await jsonResponse({
+          course_id: "bioinformatics-basics",
+          lesson_id: "001-fasta-intro",
+          passed_tasks: 1,
+          total_tasks: 1,
+          all_tasks_passed: true,
+          tasks: [{ task_id: "count-motif", passed: true }],
+        }),
+      );
+      await latestBioStatus.promise;
+    });
+    expect(await screen.findByLabelText("练习进度")).toHaveTextContent("1 / 1");
+    expect(screen.getByText("已通过")).toBeInTheDocument();
+
+    await act(async () => {
+      firstBioStatus.resolve(await jsonResponse({ detail: "Unavailable" }, 503));
+      await firstBioStatus.promise;
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("练习进度")).toHaveTextContent("1 / 1");
+      expect(screen.getByText("已通过")).toBeInTheDocument();
+      expect(screen.queryByText("练习进度暂时无法读取。")).not.toBeInTheDocument();
+    });
   });
 
   it("shows saved learning progress in the course drawer", async () => {

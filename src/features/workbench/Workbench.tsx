@@ -298,7 +298,10 @@ export function Workbench() {
   const [lessonExerciseStatuses, setLessonExerciseStatuses] = useState<
     Record<string, LessonExerciseStatusResponse>
   >({});
-  const [loadingLessonExerciseKey, setLoadingLessonExerciseKey] = useState<string | null>(null);
+  const lessonExerciseRequestGenerations = useRef<Record<string, number>>({});
+  const [loadingLessonExerciseKeys, setLoadingLessonExerciseKeys] = useState<
+    Record<string, boolean>
+  >({});
   const [lessonExerciseErrors, setLessonExerciseErrors] = useState<Record<string, string>>({});
   const [learningProgress, setLearningProgress] = useState<Record<string, LearningProgressItem>>({});
   const [progressLoaded, setProgressLoaded] = useState(false);
@@ -568,7 +571,9 @@ export function Workbench() {
 
   const loadLessonExerciseStatus = useCallback(async (courseId: string, lessonId: string) => {
     const key = lessonDetailKey(courseId, lessonId);
-    setLoadingLessonExerciseKey(key);
+    const generation = (lessonExerciseRequestGenerations.current[key] ?? 0) + 1;
+    lessonExerciseRequestGenerations.current[key] = generation;
+    setLoadingLessonExerciseKeys((current) => ({ ...current, [key]: true }));
     setLessonExerciseErrors((current) => {
       const next = { ...current };
       delete next[key];
@@ -577,16 +582,28 @@ export function Workbench() {
 
     try {
       const response = await fetchLessonExerciseStatus(courseId, lessonId);
+      if (lessonExerciseRequestGenerations.current[key] !== generation) {
+        return null;
+      }
       setLessonExerciseStatuses((current) => ({ ...current, [key]: response }));
       return response;
     } catch (error) {
+      if (lessonExerciseRequestGenerations.current[key] !== generation) {
+        return null;
+      }
       setLessonExerciseErrors((current) => ({
         ...current,
         [key]: error instanceof Error ? error.message : "练习进度暂时无法读取。",
       }));
       return null;
     } finally {
-      setLoadingLessonExerciseKey((current) => (current === key ? null : current));
+      if (lessonExerciseRequestGenerations.current[key] === generation) {
+        setLoadingLessonExerciseKeys((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+      }
     }
   }, []);
 
@@ -834,8 +851,7 @@ export function Workbench() {
 
               {progressError ? <p className="progress-error">{progressError}</p> : null}
 
-              {selectedLessonExerciseKey &&
-              loadingLessonExerciseKey === selectedLessonExerciseKey ? (
+              {selectedLessonExerciseKey && loadingLessonExerciseKeys[selectedLessonExerciseKey] ? (
                 <p className="lesson-exercise-loading">正在读取练习进度。</p>
               ) : selectedLessonExerciseKey && lessonExerciseErrors[selectedLessonExerciseKey] ? (
                 <p className="progress-error">练习进度暂时无法读取。</p>
@@ -896,11 +912,13 @@ export function Workbench() {
                   <div className="lesson-card-heading">
                     <div className="lesson-task-heading">
                       <strong>{task.title}</strong>
-                      <span
-                        className={`lesson-task-status${selectedTaskStatus.get(task.id) ? " passed" : ""}`}
-                      >
-                        {selectedTaskStatus.get(task.id) ? "已通过" : "未通过"}
-                      </span>
+                      {selectedTaskStatus.has(task.id) ? (
+                        <span
+                          className={`lesson-task-status${selectedTaskStatus.get(task.id) ? " passed" : ""}`}
+                        >
+                          {selectedTaskStatus.get(task.id) ? "已通过" : "未通过"}
+                        </span>
+                      ) : null}
                     </div>
                     <button
                       className="lesson-load-button"
