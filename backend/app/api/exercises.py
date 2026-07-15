@@ -1,4 +1,3 @@
-from contextlib import suppress
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
@@ -29,22 +28,21 @@ def exercise_check(request: ExerciseCheckRequest) -> ExerciseCheckResponse:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     result = check_exercise(request)
-    with suppress(Exception):
-        initialize_database(DEFAULT_DB_PATH)
-        record_exercise_check(
+    initialize_database(DEFAULT_DB_PATH)
+    record_exercise_check(
+        DEFAULT_DB_PATH,
+        request.course_id,
+        request.lesson_id,
+        request.task_id,
+        request.source,
+        result,
+    )
+    if result.passed:
+        _sync_progress_after_passed_check(
             DEFAULT_DB_PATH,
             request.course_id,
             request.lesson_id,
-            request.task_id,
-            request.source,
-            result,
         )
-        if result.passed:
-            _bump_progress_if_not_started(
-                DEFAULT_DB_PATH,
-                request.course_id,
-                request.lesson_id,
-            )
 
     return result
 
@@ -83,15 +81,19 @@ def lesson_exercise_status(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _bump_progress_if_not_started(
+def _sync_progress_after_passed_check(
     db_path: Path,
     course_id: str,
     lesson_id: str,
 ) -> None:
+    lesson_status = get_lesson_exercise_status(db_path, course_id, lesson_id)
     existing = {
         (item.course_id, item.lesson_id): item.status
         for item in list_progress(db_path)
     }
-    key = (course_id, lesson_id)
-    if key not in existing or existing[key] == "not_started":
+    current_status = existing.get((course_id, lesson_id))
+
+    if lesson_status.all_tasks_passed:
+        set_lesson_progress(db_path, course_id, lesson_id, "completed")
+    elif current_status is None or current_status == "not_started":
         set_lesson_progress(db_path, course_id, lesson_id, "in_progress")

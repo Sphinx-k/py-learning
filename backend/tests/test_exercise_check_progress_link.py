@@ -1,29 +1,37 @@
-import sqlite3
-from pathlib import Path
-
+import pytest
 from fastapi.testclient import TestClient
 
+from app.api import exercises as exercises_api
 from app.main import app
 from app.services.database import initialize_database
 from app.services.progress_repository import list_progress, set_lesson_progress
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / ".local" / "learning.sqlite3"
+
+@pytest.fixture
+def client_and_db(tmp_path, monkeypatch):
+    db_path = tmp_path / "learning.sqlite3"
+    initialize_database(db_path)
+    monkeypatch.setattr(exercises_api, "DEFAULT_DB_PATH", db_path)
+    return TestClient(app), db_path
 
 
-def _clear_progress(db_path: Path, course_id: str, lesson_id: str) -> None:
-    with sqlite3.connect(db_path) as conn:
-        conn.execute(
-            "delete from learning_progress where course_id = ? and lesson_id = ?",
-            (course_id, lesson_id),
-        )
+def _status(db_path):
+    item = next(
+        (
+            progress
+            for progress in list_progress(db_path)
+            if progress.course_id == "python-basics"
+            and progress.lesson_id == "001-getting-started"
+        ),
+        None,
+    )
+    return None if item is None else item.status
 
 
-def test_exercise_check_all_passed_bumps_progress_to_in_progress():
-    client = TestClient(app)
-    initialize_database(DEFAULT_DB_PATH)
-    _clear_progress(DEFAULT_DB_PATH, "python-basics", "001-getting-started")
+def test_exercise_checks_complete_lesson_only_after_every_task_passes(client_and_db):
+    client, db_path = client_and_db
 
-    response = client.post(
+    first = client.post(
         "/api/exercises/check",
         json={
             "course_id": "python-basics",
@@ -32,23 +40,29 @@ def test_exercise_check_all_passed_bumps_progress_to_in_progress():
             "source": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
         },
     )
+    assert first.status_code == 200
+    assert first.json()["passed"] is True
+    assert _status(db_path) == "in_progress"
 
-    assert response.status_code == 200
-    assert response.json()["passed"] is True
-
-    progress = list_progress(DEFAULT_DB_PATH)
-    item = next(
-        (p for p in progress if p.course_id == "python-basics" and p.lesson_id == "001-getting-started"),
-        None,
+    second = client.post(
+        "/api/exercises/check",
+        json={
+            "course_id": "python-basics",
+            "lesson_id": "001-getting-started",
+            "task_id": "run-note",
+            "source": 'def run_note(filename):\n    return f"{filename} ready"\n',
+        },
     )
-    assert item is not None, "Progress should be set to in_progress after all checks pass"
-    assert item.status == "in_progress"
+    assert second.status_code == 200
+    assert second.json()["passed"] is True
+    assert _status(db_path) == "completed"
 
 
-def test_exercise_check_not_all_passed_does_not_bump_progress():
-    client = TestClient(app)
-    initialize_database(DEFAULT_DB_PATH)
-    _clear_progress(DEFAULT_DB_PATH, "python-basics", "001-getting-started")
+def test_failed_check_does_not_start_or_downgrade_lesson(client_and_db):
+    client, db_path = client_and_db
+    set_lesson_progress(
+        db_path, "python-basics", "001-getting-started", "completed"
+    )
 
     response = client.post(
         "/api/exercises/check",
@@ -59,23 +73,13 @@ def test_exercise_check_not_all_passed_does_not_bump_progress():
             "source": 'def hello_sample(sample_name):\n    return "Hello"\n',
         },
     )
-
     assert response.status_code == 200
     assert response.json()["passed"] is False
-
-    progress = list_progress(DEFAULT_DB_PATH)
-    item = next(
-        (p for p in progress if p.course_id == "python-basics" and p.lesson_id == "001-getting-started"),
-        None,
-    )
-    assert item is None, "Progress should remain not_started when checks don't pass"
+    assert _status(db_path) == "completed"
 
 
-def test_exercise_check_passed_keeps_existing_progress():
-    client = TestClient(app)
-    initialize_database(DEFAULT_DB_PATH)
-    _clear_progress(DEFAULT_DB_PATH, "python-basics", "001-getting-started")
-    set_lesson_progress(DEFAULT_DB_PATH, "python-basics", "001-getting-started", "completed")
+def test_failed_check_on_fresh_lesson_does_not_create_progress(client_and_db):
+    client, db_path = client_and_db
 
     response = client.post(
         "/api/exercises/check",
@@ -83,17 +87,9 @@ def test_exercise_check_passed_keeps_existing_progress():
             "course_id": "python-basics",
             "lesson_id": "001-getting-started",
             "task_id": "change-greeting",
-            "source": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
+            "source": 'def hello_sample(sample_name):\n    return "Hello"\n',
         },
     )
-
     assert response.status_code == 200
-    assert response.json()["passed"] is True
-
-    progress = list_progress(DEFAULT_DB_PATH)
-    item = next(
-        (p for p in progress if p.course_id == "python-basics" and p.lesson_id == "001-getting-started"),
-        None,
-    )
-    assert item is not None
-    assert item.status == "completed", "Should stay completed, not downgrade"
+    assert response.json()["passed"] is False
+    assert _status(db_path) is None
