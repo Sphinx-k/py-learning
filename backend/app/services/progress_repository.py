@@ -42,3 +42,22 @@ def set_lesson_progress(
         raise RuntimeError("Learning progress update did not return a row")
 
     return LearningProgressItem(**dict(row))
+
+
+def mark_lesson_in_progress_if_not_started(
+    db_path: Path,
+    course_id: str,
+    lesson_id: str,
+) -> None:
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """
+            insert into learning_progress (course_id, lesson_id, status, updated_at)
+            values (?, ?, 'in_progress', current_timestamp)
+            on conflict(course_id, lesson_id) do update set
+                status = excluded.status,
+                updated_at = current_timestamp
+            where learning_progress.status = 'not_started'
+            """,
+            (course_id, lesson_id),
+        )

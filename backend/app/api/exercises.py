@@ -13,7 +13,10 @@ from app.services.exercise_check_history_repository import (
 )
 from app.services.exercise_checker import check_exercise
 from app.services.lesson_exercise_status import get_lesson_exercise_status
-from app.services.progress_repository import list_progress, set_lesson_progress
+from app.services.progress_repository import (
+    mark_lesson_in_progress_if_not_started,
+    set_lesson_progress,
+)
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / ".local" / "learning.sqlite3"
 
@@ -87,13 +90,8 @@ def _sync_progress_after_passed_check(
     lesson_id: str,
 ) -> None:
     lesson_status = get_lesson_exercise_status(db_path, course_id, lesson_id)
-    existing = {
-        (item.course_id, item.lesson_id): item.status
-        for item in list_progress(db_path)
-    }
-    current_status = existing.get((course_id, lesson_id))
 
     if lesson_status.all_tasks_passed:
         set_lesson_progress(db_path, course_id, lesson_id, "completed")
-    elif current_status is None or current_status == "not_started":
-        set_lesson_progress(db_path, course_id, lesson_id, "in_progress")
+    else:
+        mark_lesson_in_progress_if_not_started(db_path, course_id, lesson_id)

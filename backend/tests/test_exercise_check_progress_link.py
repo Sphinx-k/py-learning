@@ -78,6 +78,27 @@ def test_failed_check_does_not_start_or_downgrade_lesson(client_and_db):
     assert _status(db_path) == "completed"
 
 
+def test_successful_partial_check_does_not_downgrade_completed_lesson(client_and_db):
+    client, db_path = client_and_db
+    set_lesson_progress(
+        db_path, "python-basics", "001-getting-started", "completed"
+    )
+
+    response = client.post(
+        "/api/exercises/check",
+        json={
+            "course_id": "python-basics",
+            "lesson_id": "001-getting-started",
+            "task_id": "change-greeting",
+            "source": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["passed"] is True
+    assert _status(db_path) == "completed"
+
+
 def test_failed_check_on_fresh_lesson_does_not_create_progress(client_and_db):
     client, db_path = client_and_db
 

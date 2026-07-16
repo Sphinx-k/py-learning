@@ -38,7 +38,7 @@ def test_lesson_status_tracks_passed_tasks_without_regression(client_and_db):
         ],
     }
 
-    client.post(
+    passed_check = client.post(
         "/api/exercises/check",
         json={
             "course_id": "python-basics",
@@ -47,7 +47,7 @@ def test_lesson_status_tracks_passed_tasks_without_regression(client_and_db):
             "source": 'def hello_sample(sample_name):\n    return f"Hello, {sample_name}"\n',
         },
     )
-    client.post(
+    failed_check = client.post(
         "/api/exercises/check",
         json={
             "course_id": "python-basics",
@@ -56,6 +56,10 @@ def test_lesson_status_tracks_passed_tasks_without_regression(client_and_db):
             "source": 'def hello_sample(sample_name):\n    return "Hello"\n',
         },
     )
+    assert passed_check.status_code == 200
+    assert passed_check.json()["passed"] is True
+    assert failed_check.status_code == 200
+    assert failed_check.json()["passed"] is False
 
     status = client.get(
         "/api/exercises/lesson-status",
@@ -113,11 +117,23 @@ def test_empty_lesson_is_not_automatically_passed(tmp_path, monkeypatch):
     assert result.all_tasks_passed is False
 
 
-def test_lesson_status_returns_404_for_unknown_lesson(client_and_db):
+@pytest.mark.parametrize(
+    ("course_id", "lesson_id", "detail"),
+    [
+        ("python-basics", "missing", "Lesson not found"),
+        ("missing", "001-getting-started", "Course not found"),
+    ],
+)
+def test_lesson_status_returns_404_for_unknown_content(
+    client_and_db,
+    course_id,
+    lesson_id,
+    detail,
+):
     client, _ = client_and_db
     response = client.get(
         "/api/exercises/lesson-status",
-        params={"course_id": "python-basics", "lesson_id": "missing"},
+        params={"course_id": course_id, "lesson_id": lesson_id},
     )
     assert response.status_code == 404
-    assert response.json()["detail"] == "Lesson not found"
+    assert response.json()["detail"] == detail
