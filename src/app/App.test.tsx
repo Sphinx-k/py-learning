@@ -347,6 +347,7 @@ interface MockBackendOptions {
         error: { type: string; message: string } | null;
       });
   progressItems?: MockProgressItem[];
+  learningProgressHandler?: () => Promise<Response>;
   runHistoryItems?: MockRunHistoryItem[];
   exerciseCheckResponse?: MockExerciseCheckResponse;
   lessonExerciseStatus?: {
@@ -412,6 +413,9 @@ function mockBackend(
     }
 
     if (url.endsWith("/api/progress") && init?.method !== "PUT") {
+      if (options.learningProgressHandler) {
+        return options.learningProgressHandler();
+      }
       return jsonResponse({ items: progressItems });
     }
 
@@ -461,7 +465,23 @@ function mockBackend(
       if (options.lessonExerciseStatusError) {
         return jsonResponse({ detail: "Unavailable" }, 503);
       }
-      return jsonResponse(lessonExerciseStatus);
+      const parsedUrl = new URL(url);
+      const courseId = parsedUrl.searchParams.get("course_id");
+      const lessonId = parsedUrl.searchParams.get("lesson_id");
+      if (
+        lessonExerciseStatus.course_id === courseId &&
+        lessonExerciseStatus.lesson_id === lessonId
+      ) {
+        return jsonResponse(lessonExerciseStatus);
+      }
+      return jsonResponse({
+        course_id: courseId ?? "",
+        lesson_id: lessonId ?? "",
+        passed_tasks: 0,
+        total_tasks: 0,
+        all_tasks_passed: false,
+        tasks: [],
+      });
     }
 
     if (url.endsWith("/api/exercises/check")) {
@@ -1079,6 +1099,98 @@ describe("App", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "变量、字符串和数字" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "章节完成" })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("练习进度")).toHaveTextContent("0 / 0");
+  });
+
+  it("keeps a newer completion refresh when the initial progress request resolves last", async () => {
+    const user = userEvent.setup();
+    const initialProgress = createDeferred<Response>();
+    const refreshedProgress = createDeferred<Response>();
+    let progressRequestCount = 0;
+    mockBackend({
+      learningProgressHandler: () => {
+        progressRequestCount += 1;
+        return progressRequestCount === 1 ? initialProgress.promise : refreshedProgress.promise;
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    await waitFor(() => expect(progressRequestCount).toBe(2));
+    await act(async () => {
+      refreshedProgress.resolve(
+        await jsonResponse({
+          items: [
+            {
+              course_id: "bioinformatics-basics",
+              lesson_id: "001-fasta-intro",
+              status: "completed",
+              updated_at: "2026-07-16 10:00:00",
+            },
+          ],
+        }),
+      );
+      await refreshedProgress.promise;
+    });
+    expect(await screen.findByRole("region", { name: "章节完成" })).toBeInTheDocument();
+
+    await act(async () => {
+      initialProgress.resolve(
+        await jsonResponse({
+          items: [
+            {
+              course_id: "bioinformatics-basics",
+              lesson_id: "001-fasta-intro",
+              status: "in_progress",
+              updated_at: "2026-07-16 09:00:00",
+            },
+          ],
+        }),
+      );
+      await initialProgress.promise;
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("region", { name: "章节完成" })).toBeInTheDocument();
+  });
+
+  it("keeps an authoritative manual completion when an older progress request resolves last", async () => {
+    const user = userEvent.setup();
+    const initialProgress = createDeferred<Response>();
+    mockBackend({ learningProgressHandler: () => initialProgress.promise });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(await screen.findByRole("button", { name: /第一段 Python 代码/i }));
+    await user.click(await screen.findByRole("button", { name: "开始学习" }));
+    await user.click(await screen.findByRole("button", { name: "标记完成" }));
+    expect(await screen.findByRole("region", { name: "章节完成" })).toBeInTheDocument();
+
+    await act(async () => {
+      initialProgress.resolve(
+        await jsonResponse({
+          items: [
+            {
+              course_id: "python-basics",
+              lesson_id: "001-getting-started",
+              status: "in_progress",
+              updated_at: "2026-07-16 09:00:00",
+            },
+          ],
+        }),
+      );
+      await initialProgress.promise;
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("region", { name: "章节完成" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "继续复习" })).toBeEnabled();
   });
 
   it("shows path completion instead of a next button on the final lesson", async () => {

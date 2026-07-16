@@ -304,6 +304,7 @@ export function Workbench() {
   >({});
   const [lessonExerciseErrors, setLessonExerciseErrors] = useState<Record<string, string>>({});
   const [learningProgress, setLearningProgress] = useState<Record<string, LearningProgressItem>>({});
+  const learningProgressRequestGeneration = useRef(0);
   const [progressLoaded, setProgressLoaded] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
   const [updatingProgressKey, setUpdatingProgressKey] = useState<string | null>(null);
@@ -362,8 +363,14 @@ export function Workbench() {
   }, [activeTrackId]);
 
   const loadLearningProgress = useCallback(async () => {
+    const generation = learningProgressRequestGeneration.current + 1;
+    learningProgressRequestGeneration.current = generation;
+
     try {
       const response = await fetchLearningProgress();
+      if (learningProgressRequestGeneration.current !== generation) {
+        return;
+      }
       setLearningProgress(
         Object.fromEntries(
           response.items.map((item) => [progressKey(item.course_id, item.lesson_id), item]),
@@ -372,6 +379,9 @@ export function Workbench() {
       setProgressLoaded(true);
       setProgressError(null);
     } catch (error) {
+      if (learningProgressRequestGeneration.current !== generation) {
+        return;
+      }
       setProgressLoaded(false);
       setProgressError(error instanceof Error ? error.message : "学习进度请求失败。");
     }
@@ -618,6 +628,7 @@ export function Workbench() {
 
     try {
       const item = await updateLessonProgress(courseId, lessonId, status);
+      learningProgressRequestGeneration.current += 1;
       setLearningProgress((current) => ({ ...current, [key]: item }));
       setProgressLoaded(true);
     } catch (error) {
