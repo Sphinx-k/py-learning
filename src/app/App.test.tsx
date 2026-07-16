@@ -19,6 +19,13 @@ const courseCatalogResponse = {
           status: "正在学习",
           summary: "用一个小函数观察函数、参数、返回值和表达式结构。",
         },
+        {
+          id: "002-variables",
+          title: "变量、字符串和数字",
+          meta: "基础 · 15 分钟",
+          status: "准备中",
+          summary: "用清晰的名称保存文本和数字。",
+        },
       ],
     },
     {
@@ -71,6 +78,40 @@ const lessonDetailResponse = {
       ],
     },
   ],
+};
+
+const pythonLessonDetailResponses = {
+  "001-getting-started": {
+    course_id: "python-basics",
+    id: "001-getting-started",
+    title: "第一段 Python 代码",
+    body_markdown: "# 第一段 Python 代码\n\n先运行，再观察。",
+    examples: [],
+    tasks: [
+      {
+        id: "change-greeting",
+        title: "保留样本名",
+        prompt: "返回包含样本名的问候语。",
+        starter_code: "def hello_sample(sample_name):\n    return sample_name\n",
+        checks: [],
+      },
+      {
+        id: "run-note",
+        title: "生成运行记录",
+        prompt: "返回包含文件名和 ready 的记录。",
+        starter_code: "def run_note(filename):\n    return filename\n",
+        checks: [],
+      },
+    ],
+  },
+  "002-variables": {
+    course_id: "python-basics",
+    id: "002-variables",
+    title: "变量、字符串和数字",
+    body_markdown: "# 变量、字符串和数字\n\n用名字保存值。",
+    examples: [],
+    tasks: [],
+  },
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -362,6 +403,14 @@ function mockBackend(
       return jsonResponse(courseCatalogResponse);
     }
 
+    if (url.endsWith("/api/courses/python-basics/lessons/001-getting-started")) {
+      return jsonResponse(pythonLessonDetailResponses["001-getting-started"]);
+    }
+
+    if (url.endsWith("/api/courses/python-basics/lessons/002-variables")) {
+      return jsonResponse(pythonLessonDetailResponses["002-variables"]);
+    }
+
     if (url.endsWith("/api/progress") && init?.method !== "PUT") {
       return jsonResponse({ items: progressItems });
     }
@@ -428,6 +477,19 @@ function mockBackend(
           all_tasks_passed: lessonExerciseStatus.total_tasks > 0,
           tasks: lessonExerciseStatus.tasks.map((task) => ({ ...task, passed: true })),
         };
+        if (lessonExerciseStatus.all_tasks_passed) {
+          progressItems = progressItems.filter(
+            (item) =>
+              item.course_id !== lessonExerciseStatus.course_id ||
+              item.lesson_id !== lessonExerciseStatus.lesson_id,
+          );
+          progressItems.push({
+            course_id: lessonExerciseStatus.course_id,
+            lesson_id: lessonExerciseStatus.lesson_id,
+            status: "completed",
+            updated_at: "2026-07-16 10:00:00",
+          });
+        }
       }
       return jsonResponse(checkResponse);
     }
@@ -844,7 +906,6 @@ describe("App", () => {
     const feedback = await screen.findByRole("region", { name: "练习反馈" });
     expect(feedback).toHaveTextContent("练习检查通过。");
 
-    await user.click(await screen.findByRole("button", { name: "标记完成" }));
     expect(await screen.findByRole("button", { name: "继续复习" })).toBeEnabled();
   });
 
@@ -980,6 +1041,101 @@ describe("App", () => {
         },
       );
     });
+  });
+
+  it("stays on a completed lesson and offers the next lesson", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      progressItems: [
+        {
+          course_id: "python-basics",
+          lesson_id: "001-getting-started",
+          status: "completed",
+          updated_at: "2026-07-16 10:00:00",
+        },
+      ],
+      lessonExerciseStatus: {
+        course_id: "python-basics",
+        lesson_id: "001-getting-started",
+        passed_tasks: 0,
+        total_tasks: 2,
+        all_tasks_passed: false,
+        tasks: [
+          { task_id: "change-greeting", passed: false },
+          { task_id: "run-note", passed: false },
+        ],
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(await screen.findByRole("button", { name: /第一段 Python 代码/i }));
+
+    const completion = await screen.findByRole("region", { name: "章节完成" });
+    expect(completion).toHaveTextContent("本课完成");
+    expect(completion).toHaveTextContent("练习 0 / 2");
+
+    await user.click(within(completion).getByRole("button", { name: "进入下一课" }));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "变量、字符串和数字" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows path completion instead of a next button on the final lesson", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      progressItems: [
+        {
+          course_id: "python-basics",
+          lesson_id: "002-variables",
+          status: "completed",
+          updated_at: "2026-07-16 10:00:00",
+        },
+      ],
+      lessonExerciseStatus: {
+        course_id: "python-basics",
+        lesson_id: "002-variables",
+        passed_tasks: 0,
+        total_tasks: 0,
+        all_tasks_passed: false,
+        tasks: [],
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("button", { name: /变量、字符串和数字/i }));
+
+    const completion = await screen.findByRole("region", { name: "章节完成" });
+    expect(completion).toHaveTextContent("Python 基础路径已完成");
+    expect(
+      within(completion).queryByRole("button", { name: "进入下一课" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows completion after the final exercise passes without closing the lesson", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      progressItems: [
+        {
+          course_id: "bioinformatics-basics",
+          lesson_id: "001-fasta-intro",
+          status: "in_progress",
+          updated_at: "2026-07-16 09:00:00",
+        },
+      ],
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "检查练习" }));
+
+    const completion = await screen.findByRole("region", { name: "章节完成" });
+    expect(completion).toHaveTextContent("本课完成");
+    expect(completion).toHaveTextContent("练习 1 / 1");
   });
 
   it("loads examples and tasks into the editor only after explicit commands", async () => {

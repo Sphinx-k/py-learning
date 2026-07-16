@@ -453,6 +453,49 @@
   border-color: color-mix(in srgb, var(--color-coral) 42%, var(--color-border-soft));
 }
 
+.lesson-completion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--color-coral) 7%, var(--color-paper-raised));
+  border: 1px solid color-mix(in srgb, var(--color-coral) 28%, var(--color-border-soft));
+  border-radius: var(--radius-md);
+}
+
+.lesson-completion > div {
+  display: grid;
+  gap: 2px;
+}
+
+.lesson-completion strong {
+  color: var(--color-charcoal);
+  font-size: 13px;
+}
+
+.lesson-completion span {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.lesson-next-button {
+  min-height: 30px;
+  padding: 6px 9px;
+  color: var(--color-charcoal);
+  background: var(--color-coral);
+  border: 1px solid var(--color-coral);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lesson-path-complete {
+  text-align: right;
+  font-weight: 650;
+}
+
 .progress-error {
   margin: -4px 0 2px;
   color: var(--color-coral);

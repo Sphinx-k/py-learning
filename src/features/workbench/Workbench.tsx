@@ -361,34 +361,25 @@ export function Workbench() {
     };
   }, [activeTrackId]);
 
-  useEffect(() => {
-    let ignore = false;
-
-    fetchLearningProgress()
-      .then((response) => {
-        if (ignore) {
-          return;
-        }
-
-        setLearningProgress(
-          Object.fromEntries(
-            response.items.map((item) => [progressKey(item.course_id, item.lesson_id), item]),
-          ),
-        );
-        setProgressLoaded(true);
-        setProgressError(null);
-      })
-      .catch((error: unknown) => {
-        if (!ignore) {
-          setProgressLoaded(false);
-          setProgressError(error instanceof Error ? error.message : "学习进度请求失败。");
-        }
-      });
-
-    return () => {
-      ignore = true;
-    };
+  const loadLearningProgress = useCallback(async () => {
+    try {
+      const response = await fetchLearningProgress();
+      setLearningProgress(
+        Object.fromEntries(
+          response.items.map((item) => [progressKey(item.course_id, item.lesson_id), item]),
+        ),
+      );
+      setProgressLoaded(true);
+      setProgressError(null);
+    } catch (error) {
+      setProgressLoaded(false);
+      setProgressError(error instanceof Error ? error.message : "学习进度请求失败。");
+    }
   }, []);
+
+  useEffect(() => {
+    void loadLearningProgress();
+  }, [loadLearningProgress]);
 
   const loadRunHistory = useCallback(async (fileId: string) => {
     setRunHistoryLoading(true);
@@ -430,6 +421,15 @@ export function Workbench() {
   const selectedLessonExerciseStatus = selectedLessonExerciseKey
     ? lessonExerciseStatuses[selectedLessonExerciseKey] ?? null
     : null;
+  const drawerLessonIndex = drawerLesson
+    ? activeTrack.lessons.findIndex((lesson) => lesson.id === drawerLesson.id)
+    : -1;
+  const nextDrawerLesson =
+    drawerLessonIndex >= 0 ? activeTrack.lessons[drawerLessonIndex + 1] ?? null : null;
+  const drawerLessonProgress = drawerLesson
+    ? getLessonProgressStatus(activeTrack.id, drawerLesson.id)
+    : null;
+  const isDrawerLessonCompleted = drawerLessonProgress === "completed";
   const selectedTaskStatus = new Map(
     selectedLessonExerciseStatus?.tasks.map((task) => [task.task_id, task.passed]) ?? [],
   );
@@ -720,6 +720,7 @@ export function Workbench() {
       await Promise.all([
         loadExerciseCheckHistory(),
         loadLessonExerciseStatus(activeTaskContext.courseId, activeTaskContext.lessonId),
+        loadLearningProgress(),
       ]);
     } catch (error) {
       setExerciseCheckResult(null);
@@ -937,6 +938,31 @@ export function Workbench() {
                   <p>{task.prompt}</p>
                 </div>
               ))}
+
+              {isDrawerLessonCompleted ? (
+                <section className="lesson-completion" aria-label="章节完成">
+                  <div>
+                    <strong>本课完成</strong>
+                    {selectedLessonExerciseStatus ? (
+                      <span>
+                        练习 {selectedLessonExerciseStatus.passed_tasks} /{" "}
+                        {selectedLessonExerciseStatus.total_tasks}
+                      </span>
+                    ) : null}
+                  </div>
+                  {nextDrawerLesson ? (
+                    <button
+                      className="lesson-next-button"
+                      type="button"
+                      onClick={() => void openLessonDetail(nextDrawerLesson.id)}
+                    >
+                      进入下一课 <span aria-hidden="true">→</span>
+                    </button>
+                  ) : (
+                    <span className="lesson-path-complete">{activeTrack.title}已完成</span>
+                  )}
+                </section>
+              ) : null}
             </section>
           ) : (
             <>
