@@ -1063,7 +1063,7 @@ describe("App", () => {
     });
   });
 
-  it("stays on a completed lesson and offers the next lesson", async () => {
+  it("moves a loaded exercise into a clean editor context when entering the next lesson", async () => {
     const user = userEvent.setup();
     mockBackend({
       progressItems: [
@@ -1095,10 +1095,25 @@ describe("App", () => {
     expect(completion).toHaveTextContent("本课完成");
     expect(completion).toHaveTextContent("练习 0 / 2");
 
+    await user.click(within(screen.getByRole("region", { name: "章节教程详情" })).getAllByRole(
+      "button",
+      { name: "载入练习" },
+    )[0]);
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    expect(editor).toHaveValue(
+      pythonLessonDetailResponses["001-getting-started"].tasks[0].starter_code,
+    );
+    expect(screen.getByRole("region", { name: "练习反馈" })).toBeInTheDocument();
+
     await user.click(within(completion).getByRole("button", { name: "进入下一课" }));
     expect(
       await screen.findByRole("heading", { level: 2, name: "变量、字符串和数字" }),
     ).toBeInTheDocument();
+    expect(editor).toHaveValue("");
+    expect(screen.getByText("002-variables.py")).toBeInTheDocument();
+    expect(screen.getByTestId("editor-source-kind")).toHaveTextContent("本课草稿");
+    expect(screen.queryByRole("region", { name: "练习反馈" })).not.toBeInTheDocument();
+    expect(screen.getByText("等待运行。")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "章节完成" })).not.toBeInTheDocument();
     expect(await screen.findByLabelText("练习进度")).toHaveTextContent("0 / 0");
   });

@@ -28,12 +28,13 @@ import { SyntaxStructurePanel } from "../visualization/SyntaxStructurePanel";
 import "./Workbench.css";
 
 type RunState = "idle" | "running" | "done" | "error";
-type EditorSourceKind = "initial" | "example" | "task" | "history";
+type EditorSourceKind = "initial" | "lesson" | "example" | "task" | "history";
 type LensView = "syntax" | "scope" | "flow";
 type ExerciseCheckState = "idle" | "checking" | "passed" | "failed" | "error";
 
 const editorSourceKindLabels: Record<EditorSourceKind, string> = {
   initial: "初始代码",
+  lesson: "本课草稿",
   example: "示例",
   task: "练习",
   history: "历史",
@@ -756,6 +757,19 @@ export function Workbench() {
     setOutput("等待运行。");
   }
 
+  function enterNextLesson(nextLessonId: string) {
+    const editorBelongsToDrawerLesson =
+      drawerLesson !== null &&
+      activeTaskContext?.courseId === activeTrack.id &&
+      activeTaskContext.lessonId === drawerLesson.id;
+
+    if (editorBelongsToDrawerLesson) {
+      loadSourceToEditor("", nextLessonId, "lesson");
+    }
+
+    void openLessonDetail(nextLessonId);
+  }
+
   function restoreRunHistoryItem(item: RunHistoryItem) {
     setSource(item.source);
     setEditorFileId(item.lesson_id ?? editorFileId);
@@ -965,7 +979,7 @@ export function Workbench() {
                     <button
                       className="lesson-next-button"
                       type="button"
-                      onClick={() => void openLessonDetail(nextDrawerLesson.id)}
+                      onClick={() => enterNextLesson(nextDrawerLesson.id)}
                     >
                       进入下一课 <span aria-hidden="true">→</span>
                     </button>
