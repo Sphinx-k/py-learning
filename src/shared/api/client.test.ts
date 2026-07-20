@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkExercise,
+  deleteExerciseDraft,
+  fetchExerciseDraft,
   fetchLessonExerciseStatus,
   fetchLearningProgress,
   fetchRunHistory,
   runPythonCode,
+  saveExerciseDraft,
   updateLessonProgress,
 } from "./client";
 
@@ -174,5 +177,66 @@ describe("exercise check API client", () => {
     );
     expect(result.passed_tasks).toBe(1);
     expect(result.tasks[0]).toEqual({ task_id: "change-greeting", passed: true });
+  });
+});
+
+describe("exercise draft API client", () => {
+  it("fetches a task draft using its full identity", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      jsonResponse({
+        course_id: "python-basics",
+        lesson_id: "001-getting-started",
+        task_id: "change-greeting",
+        source: "print('saved')\n",
+        updated_at: "2026-07-20 10:00:00",
+      }),
+    );
+
+    const result = await fetchExerciseDraft(
+      "python-basics",
+      "001-getting-started",
+      "change-greeting",
+    );
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/exercises/draft?course_id=python-basics&lesson_id=001-getting-started&task_id=change-greeting",
+    );
+    expect(result.source).toBe("print('saved')\n");
+  });
+
+  it("saves and deletes a task draft", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      jsonResponse({
+        course_id: "python-basics",
+        lesson_id: "001-getting-started",
+        task_id: "change-greeting",
+        source: null,
+        updated_at: null,
+      }),
+    );
+    const request = {
+      course_id: "python-basics",
+      lesson_id: "001-getting-started",
+      task_id: "change-greeting",
+      source: "print('saved')\n",
+    };
+
+    await saveExerciseDraft(request);
+    await deleteExerciseDraft(
+      "python-basics",
+      "001-getting-started",
+      "change-greeting",
+    );
+
+    expect(fetchSpy).toHaveBeenNthCalledWith(1, "http://127.0.0.1:8765/api/exercises/draft", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      "http://127.0.0.1:8765/api/exercises/draft?course_id=python-basics&lesson_id=001-getting-started&task_id=change-greeting",
+      { method: "DELETE" },
+    );
   });
 });

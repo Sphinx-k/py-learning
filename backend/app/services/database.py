@@ -59,3 +59,16 @@ def initialize_database(db_path: Path) -> None:
             )
             """
         )
+        connection.execute(
+            """
+            create table if not exists exercise_drafts (
+                id integer primary key autoincrement,
+                course_id text not null,
+                lesson_id text not null,
+                task_id text not null,
+                source text not null,
+                updated_at text not null default current_timestamp,
+                unique(course_id, lesson_id, task_id)
+            )
+            """
+        )

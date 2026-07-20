@@ -582,6 +582,63 @@ Response：
 
 运行失败仍返回 `200 OK`，因为 backend 成功完成了运行请求并返回了可展示的运行结果。HTTP 非 `2xx` 表示请求格式、服务可用性或 contract 层错误。
 
+## Exercise Draft
+
+练习草稿以 `course_id + lesson_id + task_id` 作为唯一身份，避免不同课程、章节或 task 互相覆盖。草稿缺失是正常状态，读取接口仍返回 `200 OK`，并以 `source: null` 表示；空字符串草稿使用 `source: ""`，两者语义不同。
+
+### Read Exercise Draft
+
+`GET /api/exercises/draft?course_id=python-basics&lesson_id=001-getting-started&task_id=change-greeting`
+
+Response：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "task_id": "change-greeting",
+  "source": "def hello_sample(sample_name):\n    return sample_name\n",
+  "updated_at": "2026-07-20 10:00:00"
+}
+```
+
+没有已保存草稿时：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "task_id": "change-greeting",
+  "source": null,
+  "updated_at": null
+}
+```
+
+### Save Exercise Draft
+
+`PUT /api/exercises/draft`
+
+Request：
+
+```json
+{
+  "course_id": "python-basics",
+  "lesson_id": "001-getting-started",
+  "task_id": "change-greeting",
+  "source": "def hello_sample(sample_name):\n    return sample_name\n"
+}
+```
+
+Response 与读取到的已保存草稿结构相同。相同 identity 再次保存时覆盖原草稿。
+
+### Delete Exercise Draft
+
+`DELETE /api/exercises/draft?course_id=python-basics&lesson_id=001-getting-started&task_id=change-greeting`
+
+删除后返回同一 identity，`source` 与 `updated_at` 均为 `null`。Frontend 使用 Lesson Detail 已有的 `starter_code` 恢复编辑器，因此此接口不复制 content schema 中的 starter code。
+
+以上三个接口在 course、lesson 或 task 不存在时返回 `404 Not Found`。
+
 ## Run History
 
 `GET /api/python/run-history?lesson_id=001-getting-started&limit=5`

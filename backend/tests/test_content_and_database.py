@@ -26,4 +26,4 @@ def test_initialize_database_creates_learning_tables(tmp_path: Path):
             )
         }
 
-    assert {"learning_progress", "code_run_history"} <= tables
+    assert {"learning_progress", "code_run_history", "exercise_drafts"} <= tables

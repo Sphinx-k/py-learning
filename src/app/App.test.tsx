@@ -360,6 +360,8 @@ interface MockBackendOptions {
   };
   lessonExerciseStatusError?: boolean;
   lessonExerciseStatusHandler?: (url: string) => Promise<Response>;
+  draftSources?: Record<string, string>;
+  exerciseDraftHandler?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
 function mockBackend(
@@ -388,6 +390,7 @@ function mockBackend(
   };
   let progressItems = options.progressItems ?? [];
   const runHistoryItems = options.runHistoryItems ?? [];
+  const draftSources = { ...(options.draftSources ?? {}) };
   let lessonExerciseStatus = options.lessonExerciseStatus ?? {
     course_id: "bioinformatics-basics",
     lesson_id: "001-fasta-intro",
@@ -481,6 +484,41 @@ function mockBackend(
         total_tasks: 0,
         all_tasks_passed: false,
         tasks: [],
+      });
+    }
+
+    if (url.includes("/api/exercises/draft")) {
+      if (options.exerciseDraftHandler) {
+        return options.exerciseDraftHandler(url, init);
+      }
+      if (init?.method === "PUT") {
+        const request = JSON.parse(init.body?.toString() ?? "{}") as {
+          course_id: string;
+          lesson_id: string;
+          task_id: string;
+          source: string;
+        };
+        const key = `${request.course_id}/${request.lesson_id}/${request.task_id}`;
+        draftSources[key] = request.source;
+        return jsonResponse({ ...request, updated_at: "2026-07-20 10:00:00" });
+      }
+
+      const parsedUrl = new URL(url);
+      const courseId = parsedUrl.searchParams.get("course_id") ?? "";
+      const lessonId = parsedUrl.searchParams.get("lesson_id") ?? "";
+      const taskId = parsedUrl.searchParams.get("task_id") ?? "";
+      const key = `${courseId}/${lessonId}/${taskId}`;
+
+      if (init?.method === "DELETE") {
+        delete draftSources[key];
+      }
+
+      return jsonResponse({
+        course_id: courseId,
+        lesson_id: lessonId,
+        task_id: taskId,
+        source: draftSources[key] ?? null,
+        updated_at: draftSources[key] === undefined ? null : "2026-07-20 10:00:00",
       });
     }
 
@@ -1297,6 +1335,134 @@ describe("App", () => {
     expect(editor).toHaveValue(lessonDetailResponse.tasks[0].starter_code);
     expect(screen.getByText("count-motif.py")).toBeInTheDocument();
     expect(screen.getByTestId("editor-source-kind")).toHaveTextContent("练习");
+  });
+
+  it("restores a saved draft when loading its exercise", async () => {
+    const user = userEvent.setup();
+    mockBackend({
+      draftSources: {
+        "bioinformatics-basics/001-fasta-intro/count-motif":
+          'sequence = "saved draft"\nprint(sequence)\n',
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(
+      'sequence = "saved draft"\nprint(sequence)\n',
+    );
+  });
+
+  it("does not let an older task draft replace the newly selected task", async () => {
+    const user = userEvent.setup();
+    const firstDraft = createDeferred<Response>();
+    const secondDraft = createDeferred<Response>();
+    mockBackend({
+      exerciseDraftHandler: (url) =>
+        url.includes("task_id=change-greeting") ? firstDraft.promise : secondDraft.promise,
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("button", { name: /第一段 Python 代码/i }));
+
+    const firstTask = (await screen.findByText("保留样本名")).closest(".lesson-detail-card");
+    const secondTask = screen.getByText("生成运行记录").closest(".lesson-detail-card");
+    expect(firstTask).not.toBeNull();
+    expect(secondTask).not.toBeNull();
+    await user.click(within(firstTask as HTMLElement).getByRole("button", { name: "载入练习" }));
+    await user.click(within(secondTask as HTMLElement).getByRole("button", { name: "载入练习" }));
+
+    await act(async () => {
+      secondDraft.resolve(
+        await jsonResponse({
+          course_id: "python-basics",
+          lesson_id: "001-getting-started",
+          task_id: "run-note",
+          source: "print('second task draft')\n",
+          updated_at: "2026-07-20 10:01:00",
+        }),
+      );
+      await secondDraft.promise;
+    });
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(
+      "print('second task draft')\n",
+    );
+
+    await act(async () => {
+      firstDraft.resolve(
+        await jsonResponse({
+          course_id: "python-basics",
+          lesson_id: "001-getting-started",
+          task_id: "change-greeting",
+          source: "print('first task draft')\n",
+          updated_at: "2026-07-20 10:00:00",
+        }),
+      );
+      await firstDraft.promise;
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(
+      "print('second task draft')\n",
+    );
+  });
+
+  it("automatically saves edits under the active task identity", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+
+    const editor = screen.getByRole("textbox", { name: /python code editor/i });
+    fireEvent.change(editor, { target: { value: "print('draft')\n" } });
+
+    await waitFor(
+      () => {
+        expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:8765/api/exercises/draft", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            course_id: "bioinformatics-basics",
+            lesson_id: "001-fasta-intro",
+            task_id: "count-motif",
+            source: "print('draft')\n",
+          }),
+        });
+      },
+      { timeout: 2000 },
+    );
+  });
+
+  it("deletes the saved draft and restores starter code", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockBackend({
+      draftSources: {
+        "bioinformatics-basics/001-fasta-intro/count-motif": "print('saved draft')\n",
+      },
+    });
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: "打开课程导航" }));
+    await user.click(screen.getByRole("tab", { name: "生物信息学" }));
+    await user.click(screen.getByRole("button", { name: /FASTA 序列入门/i }));
+    await user.click(await screen.findByRole("button", { name: "载入练习" }));
+    await user.click(screen.getByRole("button", { name: "恢复起始代码" }));
+
+    expect(screen.getByRole("textbox", { name: /python code editor/i })).toHaveValue(
+      lessonDetailResponse.tasks[0].starter_code,
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/exercises/draft?course_id=bioinformatics-basics&lesson_id=001-fasta-intro&task_id=count-motif",
+      { method: "DELETE" },
+    );
   });
 
   it("runs and analyzes the loaded exercise source", async () => {

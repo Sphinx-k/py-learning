@@ -188,6 +188,21 @@ export interface ExerciseCheckRequest {
   source: string;
 }
 
+export interface ExerciseDraftRequest {
+  course_id: string;
+  lesson_id: string;
+  task_id: string;
+  source: string;
+}
+
+export interface ExerciseDraftResponse {
+  course_id: string;
+  lesson_id: string;
+  task_id: string;
+  source: string | null;
+  updated_at: string | null;
+}
+
 export interface ExerciseCheckResult {
   id: string;
   title: string;
