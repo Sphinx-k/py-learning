@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   checkExercise,
+  deleteExerciseDraft,
   fetchCourseCatalog,
+  fetchExerciseDraft,
   fetchExerciseCheckHistory,
   fetchLearningProgress,
   fetchLessonDetail,
   fetchLessonExerciseStatus,
   fetchRunHistory,
   runPythonCode,
+  saveExerciseDraft,
   updateLessonProgress,
 } from "../../shared/api/client";
 import type {
@@ -70,6 +73,14 @@ interface ActiveTaskContext {
   lessonId: string;
   taskId: string;
 }
+
+interface PendingDraftSave {
+  context: ActiveTaskContext;
+  source: string;
+  timeoutId: number;
+}
+
+const draftSaveDelayMs = 500;
 
 const initialEditorSource = `def gc_content(seq):
     gc = seq.count("G") + seq.count("C")
@@ -145,6 +156,10 @@ const initialLesson = initialTrack.lessons[0];
 
 function lessonDetailKey(courseId: string, lessonId: string) {
   return `${courseId}/${lessonId}`;
+}
+
+function exerciseDraftKey(context: ActiveTaskContext) {
+  return `${context.courseId}/${context.lessonId}/${context.taskId}`;
 }
 
 function progressKey(courseId: string, lessonId: string) {
@@ -300,6 +315,9 @@ export function Workbench() {
     Record<string, LessonExerciseStatusResponse>
   >({});
   const lessonExerciseRequestGenerations = useRef<Record<string, number>>({});
+  const draftLoadGeneration = useRef(0);
+  const pendingDraftSave = useRef<PendingDraftSave | null>(null);
+  const draftSaveQueues = useRef<Record<string, Promise<void>>>({});
   const [loadingLessonExerciseKeys, setLoadingLessonExerciseKeys] = useState<
     Record<string, boolean>
   >({});
@@ -320,6 +338,9 @@ export function Workbench() {
   const [exerciseCheckHistory, setExerciseCheckHistory] = useState<ExerciseCheckHistoryItem[]>([]);
   const [exerciseCheckHistoryLoading, setExerciseCheckHistoryLoading] = useState(false);
   const [isExerciseCheckHistoryOpen, setExerciseCheckHistoryOpen] = useState(false);
+  const [loadingDraftKey, setLoadingDraftKey] = useState<string | null>(null);
+  const [deletingDraftKey, setDeletingDraftKey] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [selectedSyntaxNodeId, setSelectedSyntaxNodeId] = useState<string | null>(null);
   const [selectedScopeSymbolId, setSelectedScopeSymbolId] = useState<string | null>(null);
   const [selectedFlowStepId, setSelectedFlowStepId] = useState<string | null>(null);
@@ -444,6 +465,14 @@ export function Workbench() {
   const selectedTaskStatus = new Map(
     selectedLessonExerciseStatus?.tasks.map((task) => [task.task_id, task.passed]) ?? [],
   );
+  const activeTaskStarterCode = activeTaskContext
+    ? lessonDetails[
+        lessonDetailKey(activeTaskContext.courseId, activeTaskContext.lessonId)
+      ]?.tasks.find((task) => task.id === activeTaskContext.taskId)?.starter_code ?? null
+    : null;
+  const activeDraftKey = activeTaskContext ? exerciseDraftKey(activeTaskContext) : null;
+  const isDeletingActiveDraft =
+    activeDraftKey !== null && deletingDraftKey === activeDraftKey;
   const lineNumbers = useMemo(
     () =>
       source
@@ -741,12 +770,122 @@ export function Workbench() {
     }
   }
 
+  function cancelPendingDraftSave() {
+    const pending = pendingDraftSave.current;
+    if (pending) {
+      window.clearTimeout(pending.timeoutId);
+      pendingDraftSave.current = null;
+    }
+  }
+
+  async function flushPendingDraftSave() {
+    const pending = pendingDraftSave.current;
+    if (!pending) {
+      return;
+    }
+
+    window.clearTimeout(pending.timeoutId);
+    pendingDraftSave.current = null;
+
+    const key = exerciseDraftKey(pending.context);
+    const previousSave = draftSaveQueues.current[key] ?? Promise.resolve();
+    const currentSave = previousSave
+      .catch(() => undefined)
+      .then(async () => {
+        await saveExerciseDraft({
+          course_id: pending.context.courseId,
+          lesson_id: pending.context.lessonId,
+          task_id: pending.context.taskId,
+          source: pending.source,
+        });
+      });
+    draftSaveQueues.current[key] = currentSave;
+
+    try {
+      await currentSave;
+      setDraftError(null);
+    } catch (error) {
+      setDraftError(error instanceof Error ? error.message : "练习草稿保存失败。");
+    } finally {
+      if (draftSaveQueues.current[key] === currentSave) {
+        delete draftSaveQueues.current[key];
+      }
+    }
+  }
+
+  function scheduleDraftSave(context: ActiveTaskContext, nextSource: string) {
+    cancelPendingDraftSave();
+    const timeoutId = window.setTimeout(() => {
+      void flushPendingDraftSave();
+    }, draftSaveDelayMs);
+    pendingDraftSave.current = { context, source: nextSource, timeoutId };
+  }
+
+  async function loadTaskDraft(
+    task: LessonDetailResponse["tasks"][number],
+    context: ActiveTaskContext,
+  ) {
+    void flushPendingDraftSave();
+    const generation = draftLoadGeneration.current + 1;
+    draftLoadGeneration.current = generation;
+    setLoadingDraftKey(exerciseDraftKey(context));
+    setDraftError(null);
+
+    try {
+      const draft = await fetchExerciseDraft(context.courseId, context.lessonId, context.taskId);
+      if (draftLoadGeneration.current !== generation) {
+        return;
+      }
+      setLoadingDraftKey(null);
+      loadSourceToEditor(draft.source ?? task.starter_code, task.id, "task", context);
+    } catch (error) {
+      if (draftLoadGeneration.current !== generation) {
+        return;
+      }
+      setLoadingDraftKey(null);
+      loadSourceToEditor(task.starter_code, task.id, "task", context);
+      setDraftError(error instanceof Error ? error.message : "练习草稿读取失败。");
+    }
+  }
+
+  async function restoreStarterCode() {
+    if (!activeTaskContext || activeTaskStarterCode === null) {
+      return;
+    }
+
+    cancelPendingDraftSave();
+    const context = activeTaskContext;
+    const key = exerciseDraftKey(context);
+    const generation = draftLoadGeneration.current + 1;
+    draftLoadGeneration.current = generation;
+    setDeletingDraftKey(key);
+    setDraftError(null);
+
+    try {
+      await draftSaveQueues.current[key]?.catch(() => undefined);
+      await deleteExerciseDraft(context.courseId, context.lessonId, context.taskId);
+      setDeletingDraftKey((current) => (current === key ? null : current));
+      if (draftLoadGeneration.current !== generation) {
+        return;
+      }
+      loadSourceToEditor(activeTaskStarterCode, context.taskId, "task", context);
+    } catch (error) {
+      setDeletingDraftKey((current) => (current === key ? null : current));
+      if (draftLoadGeneration.current === generation) {
+        setDraftError(error instanceof Error ? error.message : "恢复起始代码失败。");
+      }
+    }
+  }
+
   function loadSourceToEditor(
     nextSource: string,
     nextFileId: string,
     nextSourceKind: EditorSourceKind,
     nextTaskContext: ActiveTaskContext | null = null,
   ) {
+    draftLoadGeneration.current += 1;
+    setLoadingDraftKey(null);
+    void flushPendingDraftSave();
     setSource(nextSource);
     setEditorFileId(nextFileId);
     setEditorSourceKind(nextSourceKind);
@@ -771,14 +910,7 @@ export function Workbench() {
   }
 
   function restoreRunHistoryItem(item: RunHistoryItem) {
-    setSource(item.source);
-    setEditorFileId(item.lesson_id ?? editorFileId);
-    setEditorSourceKind("history");
-    setActiveTaskContext(null);
-    resetExerciseFeedback();
-    clearLensSelection();
-    setRunState("idle");
-    setOutput("等待运行。");
+    loadSourceToEditor(item.source, item.lesson_id ?? editorFileId, "history");
   }
 
   return (
@@ -949,15 +1081,30 @@ export function Workbench() {
                     <button
                       className="lesson-load-button"
                       type="button"
-                      onClick={() =>
-                        loadSourceToEditor(task.starter_code, task.id, "task", {
+                      disabled={
+                        loadingDraftKey ===
+                        exerciseDraftKey({
                           courseId: activeTrack.id,
                           lessonId: drawerLesson.id,
                           taskId: task.id,
                         })
                       }
+                      onClick={() => {
+                        void loadTaskDraft(task, {
+                          courseId: activeTrack.id,
+                          lessonId: drawerLesson.id,
+                          taskId: task.id,
+                        });
+                      }}
                     >
-                      载入练习
+                      {loadingDraftKey ===
+                      exerciseDraftKey({
+                        courseId: activeTrack.id,
+                        lessonId: drawerLesson.id,
+                        taskId: task.id,
+                      })
+                        ? "恢复草稿中"
+                        : "载入练习"}
                     </button>
                   </div>
                   <p>{task.prompt}</p>
@@ -1127,10 +1274,13 @@ export function Workbench() {
                 aria-label="Python code editor"
                 ref={editorRef}
                 value={source}
+                disabled={isDeletingActiveDraft}
                 onChange={(event) => {
-                  setSource(event.target.value);
-                  if (editorSourceKind === "task") {
+                  const nextSource = event.target.value;
+                  setSource(nextSource);
+                  if (editorSourceKind === "task" && activeTaskContext) {
                     resetExerciseFeedback();
+                    scheduleDraftSave(activeTaskContext, nextSource);
                   }
                   clearLensSelection();
                   setRunState("idle");
@@ -1164,17 +1314,34 @@ export function Workbench() {
               </div>
               <div className="exercise-feedback-body">
                 <p>{exerciseCheckError ?? exerciseCheckResult?.summary ?? "待检查"}</p>
-                <button
-                  className="exercise-check-button"
-                  type="button"
-                  disabled={exerciseCheckState === "checking"}
-                  onClick={() => {
-                    void checkCurrentExercise();
-                  }}
-                >
-                  {exerciseCheckState === "checking" ? "检查中" : "检查练习"}
-                </button>
+                <div className="exercise-feedback-actions">
+                  <button
+                    className="exercise-reset-button"
+                    type="button"
+                    disabled={isDeletingActiveDraft || activeTaskStarterCode === null}
+                    onClick={() => {
+                      void restoreStarterCode();
+                    }}
+                  >
+                    {isDeletingActiveDraft ? "恢复中" : "恢复起始代码"}
+                  </button>
+                  <button
+                    className="exercise-check-button"
+                    type="button"
+                    disabled={exerciseCheckState === "checking"}
+                    onClick={() => {
+                      void checkCurrentExercise();
+                    }}
+                  >
+                    {exerciseCheckState === "checking" ? "检查中" : "检查练习"}
+                  </button>
+                </div>
               </div>
+              {draftError ? (
+                <p className="exercise-draft-error" role="alert">
+                  {draftError}
+                </p>
+              ) : null}
               {exerciseCheckResult ? (
                 <ul className="exercise-check-list">
                   {exerciseCheckResult.results.map((result) => (

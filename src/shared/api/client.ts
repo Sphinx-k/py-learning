@@ -4,6 +4,8 @@ import type {
   ExerciseCheckHistoryResponse,
   ExerciseCheckRequest,
   ExerciseCheckResponse,
+  ExerciseDraftRequest,
+  ExerciseDraftResponse,
   LearningProgressItem,
   LearningProgressResponse,
   LearningProgressStatus,
@@ -211,4 +213,61 @@ export async function fetchLessonExerciseStatus(
   }
 
   return response.json() as Promise<LessonExerciseStatusResponse>;
+}
+
+function exerciseDraftUrl(courseId: string, lessonId: string, taskId: string) {
+  const params = new URLSearchParams({
+    course_id: courseId,
+    lesson_id: lessonId,
+    task_id: taskId,
+  });
+  return `${API_BASE_URL}/api/exercises/draft?${params.toString()}`;
+}
+
+export async function fetchExerciseDraft(
+  courseId: string,
+  lessonId: string,
+  taskId: string,
+): Promise<ExerciseDraftResponse> {
+  const response = await fetch(exerciseDraftUrl(courseId, lessonId, taskId));
+
+  if (!response.ok) {
+    throw new Error(`练习草稿读取失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExerciseDraftResponse>;
+}
+
+export async function saveExerciseDraft(
+  request: ExerciseDraftRequest,
+): Promise<ExerciseDraftResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/exercises/draft`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+
+  if (!response.ok) {
+    throw new Error(`练习草稿保存失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExerciseDraftResponse>;
+}
+
+export async function deleteExerciseDraft(
+  courseId: string,
+  lessonId: string,
+  taskId: string,
+): Promise<ExerciseDraftResponse> {
+  const response = await fetch(exerciseDraftUrl(courseId, lessonId, taskId), {
+    method: "DELETE",
+  });
+
+  if (!response.ok) {
+    throw new Error(`练习草稿删除失败，状态码 ${response.status}`);
+  }
+
+  return response.json() as Promise<ExerciseDraftResponse>;
 }

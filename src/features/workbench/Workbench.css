@@ -859,6 +859,41 @@
   line-height: 1.45;
 }
 
+.exercise-feedback-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.exercise-reset-button {
+  min-height: 30px;
+  padding: 6px 9px;
+  color: var(--color-muted-strong);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exercise-reset-button:hover:not(:disabled) {
+  color: var(--color-charcoal);
+  border-color: var(--color-border-strong);
+}
+
+.exercise-reset-button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.exercise-draft-error {
+  margin: 8px 0 0;
+  color: var(--color-danger);
+  font-size: 12px;
+}
+
 .exercise-check-button {
   flex: 0 0 auto;
   min-height: 30px;
